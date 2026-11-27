@@ -40,9 +40,11 @@ fun AppRoot(vm: AppViewModel) {
         }
         is Screen.Edit -> EditorScreen(vm, s.id?.let { id -> songs.firstOrNull { it.id == id } })
         is Screen.Transcribe -> TranscribeScreen(vm)
+        Screen.Settings -> SettingsScreen(vm)
     }
 
     vm.youTube?.let { YouTubeImportDialog(vm, it) }
+    vm.bulk?.let { BulkImportDialog(it, onCancel = vm::cancelBulk, onClose = vm::dismissBulk) }
 
     vm.busy?.let { label ->
         AlertDialog(

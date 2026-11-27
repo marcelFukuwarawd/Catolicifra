@@ -32,8 +32,8 @@ data class ImportedSheet(val title: String, val artist: String, val key: String?
  */
 object PdfImporter {
 
-    suspend fun import(context: Context, uri: Uri): ImportedSheet = withContext(Dispatchers.IO) {
-        val fileName = displayName(context, uri)?.substringBeforeLast('.')
+    suspend fun import(context: Context, uri: Uri, nameOverride: String? = null): ImportedSheet = withContext(Dispatchers.IO) {
+        val fileName = (nameOverride ?: displayName(context, uri))?.substringBeforeLast('.')
         var text = try { extractText(context, uri) } catch (e: Exception) { "" }
         var ocr = false
         if (text.count { it.isLetterOrDigit() } < 20) {
@@ -86,7 +86,7 @@ object PdfImporter {
         )
     }
 
-    private fun displayName(context: Context, uri: Uri): String? = try {
+    fun displayName(context: Context, uri: Uri): String? = try {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
             if (c.moveToFirst()) c.getString(0) else null
         }

@@ -20,7 +20,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            CatolicifraTheme { AppRoot(vm) }
+            CatolicifraTheme(vm.themeMode) { AppRoot(vm) }
         }
     }
 
@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         val type = intent.type.orEmpty()
         when {
-            intent.action == Intent.ACTION_SEND && type.startsWith("text/") -> {
+            intent.action == Intent.ACTION_SEND && type.startsWith("text/") && !intent.hasExtra(Intent.EXTRA_STREAM) -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
                 if (text.isNotBlank()) vm.openYouTube(WebCifraImporter.extractUrl(text) ?: text)
             }
@@ -43,11 +43,14 @@ class MainActivity : ComponentActivity() {
                     vm.transcribeFile(it)
                 }
             }
-            intent.action == Intent.ACTION_SEND && type == "application/pdf" -> {
-                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let(vm::importPdf)
+            intent.action == Intent.ACTION_SEND_MULTIPLE -> {
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let { vm.importFiles(it) }
             }
-            intent.action == Intent.ACTION_VIEW && intent.data != null && type == "application/pdf" -> {
-                vm.importPdf(intent.data!!)
+            intent.action == Intent.ACTION_SEND && intent.hasExtra(Intent.EXTRA_STREAM) -> {
+                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let({ vm.importFiles(listOf(it)) })
+            }
+            intent.action == Intent.ACTION_VIEW && intent.data != null -> {
+                vm.importFiles(listOf(intent.data!!))
             }
         }
     }

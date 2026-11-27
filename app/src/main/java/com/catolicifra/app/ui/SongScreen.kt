@@ -10,6 +10,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -206,14 +207,14 @@ fun SongScreen(vm: AppViewModel, song: Song, snackbar: SnackbarHostState) {
             TopAppBar(
                 navigationIcon = { IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } },
                 title = {
-                    Column {
+                    if (listState.firstVisibleItemIndex > 0) {
                         Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                        if (song.artist.isNotBlank()) Text(song.artist, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 actions = {
                     IconButton(onClick = { vm.save(song.copy(favorite = !song.favorite)) }) {
-                        Icon(if (song.favorite) Icons.Filled.Star else Icons.Filled.StarBorder, "Favorita", tint = if (song.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+                        Icon(if (song.favorite) Icons.Filled.Star else Icons.Filled.StarBorder, "Favorita", tint = if (song.favorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface)
                     }
                     IconButton(onClick = { vm.navigate(Screen.Edit(song.id)) }) { Icon(Icons.Filled.Edit, "Editar") }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Mais") }
@@ -235,26 +236,16 @@ fun SongScreen(vm: AppViewModel, song: Song, snackbar: SnackbarHostState) {
                                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                             })
                         }
+                        DropdownMenuItem(text = { Text("Aumentar letra") }, leadingIcon = { Icon(Icons.Filled.TextIncrease, null) }, onClick = { fontScale = (fontScale + 0.1f).coerceAtMost(2.2f) })
+                        DropdownMenuItem(text = { Text("Diminuir letra") }, leadingIcon = { Icon(Icons.Filled.TextDecrease, null) }, onClick = { fontScale = (fontScale - 0.1f).coerceAtLeast(0.6f) })
                         DropdownMenuItem(text = { Text("Apagar") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { menu = false; confirmDelete = true })
                     }
                 },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            Controls(
-                key = shownKey, semis = semis,
-                onMinus = { persistTranspose(semis - 1) }, onPlus = { persistTranspose(semis + 1) }, onKey = { keyDialog = true },
-                onSmaller = { fontScale = (fontScale - 0.1f).coerceAtLeast(0.6f) }, onBigger = { fontScale = (fontScale + 0.1f).coerceAtMost(2.2f) },
-                showChords = showChords, onChords = { showChords = !showChords },
-                autoScroll = autoScroll, onAutoScroll = { autoScroll = !autoScroll; if (autoScroll && following) toggleFollow() },
-                speed = speed, onSpeed = { speed = it },
-                following = following, onFollow = { toggleFollow() },
-                status = if (following) (if (heard.isBlank()) "Ouvindo… comece a cantar" else "“$heard”") else null,
-            )
-        },
     ) { pad ->
-        BoxWithConstraints(Modifier.padding(pad).fillMaxSize()) {
+        BoxWithConstraints(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
             val maxChars = visible.maxOfOrNull { it.text.length }?.coerceAtLeast(20) ?: 20
             val widthDp = maxWidth.value - 32f
             // tamanho que faz a linha mais longa caber na largura (monoespaçada ≈ 0,6 em)
@@ -267,12 +258,18 @@ fun SongScreen(vm: AppViewModel, song: Song, snackbar: SnackbarHostState) {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
             ) {
                 item {
-                    if (shownKey != null) {
-                        Text(
-                            "Tom: $shownKey" + if (semis != 0 && baseKey != null) "  (original $baseKey)" else "",
-                            color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
+                    Column(Modifier.padding(start = 4.dp, bottom = 16.dp)) {
+                        Text(song.title, style = MaterialTheme.typography.headlineMedium)
+                        if (song.artist.isNotBlank()) {
+                            Text(song.artist, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (shownKey != null) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "Tom $shownKey" + if (semis != 0 && baseKey != null) "  ·  original $baseKey" else "",
+                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary,
+                            )
+                        }
                     }
                 }
                 itemsIndexed(visible, key = { _, l -> l.index }) { i, line ->
@@ -280,8 +277,8 @@ fun SongScreen(vm: AppViewModel, song: Song, snackbar: SnackbarHostState) {
                     val isCurrentChord = line.type == LineType.CHORDS && visible.getOrNull(i + 1)?.index == currentLine
                     val bg by animateColorAsState(
                         when {
-                            isCurrent -> MaterialTheme.colorScheme.primaryContainer
-                            isCurrentChord -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            isCurrent -> MaterialTheme.colorScheme.tertiaryContainer
+                            isCurrentChord -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
                             else -> Color.Transparent
                         },
                         label = "bg",
@@ -291,7 +288,7 @@ fun SongScreen(vm: AppViewModel, song: Song, snackbar: SnackbarHostState) {
                         text = if (line.text.isEmpty()) " " else line.text,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(bg, RoundedCornerShape(6.dp))
+                            .background(bg, RoundedCornerShape(8.dp))
                             .clickable {
                                 if (line.type == LineType.LYRICS) {
                                     currentLine = line.index
@@ -311,14 +308,24 @@ fun SongScreen(vm: AppViewModel, song: Song, snackbar: SnackbarHostState) {
                         },
                         color = when (line.type) {
                             LineType.CHORDS -> chordColor
-                            LineType.SECTION -> MaterialTheme.colorScheme.secondary
+                            LineType.SECTION -> MaterialTheme.colorScheme.onSurfaceVariant
                             LineType.TAB -> MaterialTheme.colorScheme.onSurfaceVariant
-                            else -> if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> if (isCurrent) MaterialTheme.colorScheme.onTertiaryContainer
                             else MaterialTheme.colorScheme.onSurface.copy(alpha = if (past) 0.5f else 1f)
                         },
                     )
                 }
             }
+            Controls(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                key = shownKey, semis = semis,
+                onMinus = { persistTranspose(semis - 1) }, onPlus = { persistTranspose(semis + 1) }, onKey = { keyDialog = true },
+                showChords = showChords, onChords = { showChords = !showChords },
+                autoScroll = autoScroll, onAutoScroll = { autoScroll = !autoScroll; if (autoScroll && following) toggleFollow() },
+                speed = speed, onSpeed = { speed = it },
+                following = following, onFollow = { toggleFollow() },
+                status = if (following) (if (heard.isBlank()) "Ouvindo… comece a cantar" else "“$heard”") else null,
+            )
         }
     }
 
@@ -335,67 +342,68 @@ fun SongScreen(vm: AppViewModel, song: Song, snackbar: SnackbarHostState) {
     }
 }
 
+/** Barra flutuante: tom, acordes, rolagem automática e microfone. */
 @Composable
 private fun Controls(
+    modifier: Modifier,
     key: String?, semis: Int,
     onMinus: () -> Unit, onPlus: () -> Unit, onKey: () -> Unit,
-    onSmaller: () -> Unit, onBigger: () -> Unit,
     showChords: Boolean, onChords: () -> Unit,
     autoScroll: Boolean, onAutoScroll: () -> Unit,
     speed: Float, onSpeed: (Float) -> Unit,
     following: Boolean, onFollow: () -> Unit,
     status: String?,
 ) {
-    Surface(tonalElevation = 3.dp, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {
-            if (status != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
-                    Icon(Icons.Filled.Mic, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(status, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            if (autoScroll) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text("Velocidade", style = MaterialTheme.typography.labelMedium)
-                    Slider(value = speed, onValueChange = onSpeed, valueRange = 5f..120f, modifier = Modifier.padding(start = 8.dp))
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onMinus) { Icon(Icons.Filled.Remove, "Baixar meio tom") }
-                    Surface(
-                        shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.clickable(onClick = onKey),
-                    ) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("TOM", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(key ?: "—", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                    }
-                    IconButton(onClick = onPlus) { Icon(Icons.Filled.Add, "Subir meio tom") }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onSmaller) { Icon(Icons.Filled.TextDecrease, "Diminuir letra") }
-                    IconButton(onClick = onBigger) { Icon(Icons.Filled.TextIncrease, "Aumentar letra") }
-                    FilledIconToggleButton(checked = showChords, onCheckedChange = { onChords() }) { Icon(Icons.Filled.MusicNote, "Mostrar acordes") }
-                    FilledIconToggleButton(checked = autoScroll, onCheckedChange = { onAutoScroll() }) {
-                        Icon(if (autoScroll) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Rolagem automática")
-                    }
-                    FilledIconToggleButton(checked = following, onCheckedChange = { onFollow() }) {
-                        Icon(if (following) Icons.Filled.Mic else Icons.Filled.MicOff, "Seguir o canto")
+    Column(
+        modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (status != null || autoScroll) {
+            Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (status != null) {
+                        Icon(Icons.Filled.Mic, null, tint = MaterialTheme.colorScheme.tertiary, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(status, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    } else {
+                        Text("Velocidade", style = MaterialTheme.typography.labelMedium)
+                        Slider(value = speed, onValueChange = onSpeed, valueRange = 5f..120f, modifier = Modifier.width(200.dp).padding(start = 8.dp))
                     }
                 }
             }
-            if (semis != 0) {
-                Text(
-                    (if (semis > 0) "+" else "") + "$semis semitom(ns)",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 12.dp),
-                )
+        }
+        Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 8.dp) {
+            Row(Modifier.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onMinus) { Icon(Icons.Filled.Remove, "Baixar meio tom") }
+                Surface(
+                    onClick = onKey, shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(key ?: "—", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                        if (semis != 0) Text((if (semis > 0) "+" else "") + semis, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                IconButton(onClick = onPlus) { Icon(Icons.Filled.Add, "Subir meio tom") }
+                Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(28.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                ToggleIcon(showChords, onChords, Icons.Filled.MusicNote, "Mostrar acordes")
+                ToggleIcon(autoScroll, onAutoScroll, if (autoScroll) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Rolagem automática")
+                ToggleIcon(following, onFollow, if (following) Icons.Filled.Mic else Icons.Filled.MicOff, "Seguir o canto")
             }
         }
     }
+}
+
+@Composable
+private fun ToggleIcon(checked: Boolean, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
+    androidx.compose.material3.IconToggleButton(
+        checked = checked, onCheckedChange = { onClick() },
+        colors = androidx.compose.material3.IconButtonDefaults.iconToggleButtonColors(
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+    ) { Icon(icon, label) }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
