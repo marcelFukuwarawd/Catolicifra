@@ -14,6 +14,11 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Cache dos modelos Whisper
+        uses: actions/cache@v4
+        with:
+          path: models-cache
+          key: whisper-models-base-small-q5_1
       - name: Testes
         run: ./gradlew :app:testDebugUnitTest
       - name: Gerar APK

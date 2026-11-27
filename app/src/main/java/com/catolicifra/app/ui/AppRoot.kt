@@ -39,6 +39,7 @@ fun AppRoot(vm: AppViewModel) {
             if (song != null) SongScreen(vm, song, snackbar) else LibraryScreen(vm, songs, snackbar)
         }
         is Screen.Edit -> EditorScreen(vm, s.id?.let { id -> songs.firstOrNull { it.id == id } })
+        is Screen.Transcribe -> TranscribeScreen(vm)
     }
 
     vm.youTube?.let { YouTubeImportDialog(vm, it) }

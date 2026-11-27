@@ -37,6 +37,12 @@ class MainActivity : ComponentActivity() {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
                 if (text.isNotBlank()) vm.openYouTube(WebCifraImporter.extractUrl(text) ?: text)
             }
+            intent.action == Intent.ACTION_SEND && type.startsWith("audio/") -> {
+                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let {
+                    vm.openTranscribe(null)
+                    vm.transcribeFile(it)
+                }
+            }
             intent.action == Intent.ACTION_SEND && type == "application/pdf" -> {
                 IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let(vm::importPdf)
             }

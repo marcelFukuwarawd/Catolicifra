@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -75,6 +76,12 @@ fun YouTubeImportDialog(vm: AppViewModel, st: YouTubeImportState) {
                     }
                 }
                 st.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (!working) {
+                    TextButton(onClick = { vm.openTranscribe(st.link) }) {
+                        Icon(Icons.Filled.Hearing, null)
+                        Text("  Tirar a cifra de ouvido (sem buscar na internet)")
+                    }
+                }
             }
         },
         confirmButton = {

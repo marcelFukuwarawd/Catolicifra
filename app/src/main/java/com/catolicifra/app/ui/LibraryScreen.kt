@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
@@ -90,6 +91,7 @@ fun LibraryScreen(vm: AppViewModel, songs: List<Song>, snackbar: SnackbarHostSta
                 AnimatedVisibility(fabOpen) {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         FabAction("Colar link do YouTube", Icons.Filled.SmartDisplay) { fabOpen = false; vm.openYouTube() }
+                        FabAction("Tirar cifra de ouvido", Icons.Filled.Hearing) { fabOpen = false; vm.openTranscribe(null) }
                         FabAction("Importar PDF", Icons.Filled.PictureAsPdf) {
                             fabOpen = false; pickPdf.launch(arrayOf("application/pdf"))
                         }
@@ -168,6 +170,7 @@ private fun sourceLabel(source: String) = when (source) {
     "youtube" -> "YouTube"
     "pdf" -> "PDF"
     "web" -> "Web"
+    "ouvido" -> "De ouvido"
     "exemplo" -> "Exemplo"
     else -> null
 }

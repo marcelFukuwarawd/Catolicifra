@@ -11,3 +11,7 @@
 -dontwarn org.openjsse.**
 -dontwarn re2j.**
 -dontwarn com.google.re2j.**
+# Whisper (JNI chama onProgress pelo nome)
+-keep interface com.catolicifra.app.transcribe.WhisperProgress { *; }
+-keepclassmembers class * implements com.catolicifra.app.transcribe.WhisperProgress { void onProgress(int); }
+-keep class com.catolicifra.app.transcribe.WhisperLib { native <methods>; }
