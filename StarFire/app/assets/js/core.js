@@ -212,27 +212,100 @@ function fromAscii(rows, pal) {
   });
 }
 
-// soft glow sprites (additive)
+// soft glow sprites (additive) - one cached sprite per color, scaled on draw
 const glowCache = {};
-function glowSpr(col, r) {
-  const k = col + r;
-  if (glowCache[k]) return glowCache[k];
-  const s = r * 2;
+function glowSpr(col) {
+  if (glowCache[col]) return glowCache[col];
+  const r = 32, s = r * 2;
   const cnv = mkCanvas(s, s, c => {
     const gr = c.createRadialGradient(r, r, 0, r, r, r);
     gr.addColorStop(0, rgba(col, 0.9)); gr.addColorStop(0.35, rgba(col, 0.35)); gr.addColorStop(1, rgba(col, 0));
     c.fillStyle = gr; c.fillRect(0, 0, s, s);
   });
-  glowCache[k] = cnv; return cnv;
+  glowCache[col] = cnv; return cnv;
 }
 function glow(x, y, col, r, a) {
-  const s = glowSpr(col, Math.max(2, Math.round(r)));
+  if (r < 1 || a <= 0) return;
+  const s = glowSpr(col), d = Math.round(r * 2);
   const pa = g.globalAlpha, pc = g.globalCompositeOperation;
-  g.globalCompositeOperation = 'lighter'; g.globalAlpha = a === undefined ? 1 : a;
-  g.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height / 2));
+  g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, a === undefined ? 1 : a);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(s, Math.round(x - d / 2), Math.round(y - d / 2), d, d);
+  g.imageSmoothingEnabled = false;
   g.globalAlpha = pa; g.globalCompositeOperation = pc;
 }
+// cached pixel circles (explosions, etc.)
+const circCache = {};
+function circ(x, y, r, col) {
+  r = Math.max(1, Math.round(r));
+  const k = col + r;
+  let c = circCache[k];
+  if (!c) { c = circCache[k] = mkCanvas(r * 2 + 1, r * 2 + 1, cx => ell(cx, r, r, r, r, col)); }
+  g.drawImage(c, Math.round(x - r), Math.round(y - r));
+}
 
+// ---------- pixel-art auto shading ----------
+// gives volume to procedural sprites: rim light on top/left edges, shadow on bottom/right,
+// and a dithered top-to-bottom gradient. Neon/emissive and outline pixels are left untouched.
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+function autoShade(cnv, amt) {
+  amt = amt === undefined ? 1 : amt;
+  const c = cnv.getContext('2d'), w = cnv.width, h = cnv.height;
+  const d = c.getImageData(0, 0, w, h), s = d.data, o = new Uint8ClampedArray(s);
+  const op = (x, y) => x >= 0 && y >= 0 && x < w && y < h && s[(y * w + x) * 4 + 3] > 120;
+  let y0 = h, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s[(y * w + x) * 4 + 3] > 120) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const span = Math.max(1, y1 - y0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (s[i + 3] < 120) continue;
+    const r = s[i], gg = s[i + 1], b = s[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    if (mx > 190 && (mx - mn) / mx > 0.45) continue; // emissive
+    if (mx < 34) continue;                             // outline / void
+    let f = 0;
+    if (!op(x, y - 1)) f += 0.32; else if (!op(x, y - 2)) f += 0.12;
+    if (!op(x - 1, y)) f += 0.12;
+    if (!op(x, y + 1)) f -= 0.38; else if (!op(x, y + 2)) f -= 0.14;
+    if (!op(x + 1, y)) f -= 0.14;
+    const gr = 0.16 - 0.42 * (y - y0) / span;
+    f += Math.floor(gr * 8 + BAYER[y & 3][x & 3] / 16) / 8;
+    f *= amt;
+    if (f > 0) { o[i] = r + (255 - r) * f * 0.6; o[i + 1] = gg + (255 - gg) * f * 0.6; o[i + 2] = b + (255 - b) * f * 0.65; }
+    else { const k = 1 + f; o[i] = r * k; o[i + 1] = gg * k; o[i + 2] = b * k + 8 * -f; }
+  }
+  d.data.set(o); c.putImageData(d, 0, 0);
+  return cnv;
+}
+// finishing pass for procedural sprites
+function finish(cnv, amt) { autoShade(cnv, amt); outline(cnv); return cnv; }
+
+// ---------- greebles (mechanical details) ----------
+function vent(c, x, y, w, h, base) {
+  rect(c, x, y, w, h, '#14151f');
+  for (let yy = y + 1; yy < y + h - 1; yy += 2) rect(c, x + 1, yy, w - 2, 1, shade(base || '#62687e', -0.15));
+}
+function hazard(c, x, y, w, h) {
+  rect(c, x, y, w, h, '#1a1a1a');
+  c.fillStyle = '#ffc23a';
+  for (let k = -h; k < w; k += 4) for (let yy = 0; yy < h; yy++) { const xx = k + yy; if (xx >= 0 && xx < w && ((xx - yy - k) & 3) < 2) c.fillRect(x + xx, y + yy, 1, 1); }
+  c.fillStyle = '#ffc23a';
+  for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) if (((xx + yy) & 7) < 4) c.fillRect(x + xx, y + yy, 1, 1);
+}
+function winRow(c, x, y, n, dx, col, w) { for (let i = 0; i < n; i++) rect(c, x + i * dx, y, w || 2, 1, col); }
+function pipe(c, x, y, len, th, col, vert) {
+  if (vert) { rect(c, x, y, th, len, col); rect(c, x, y, 1, len, shade(col, 0.4)); rect(c, x + th - 1, y, 1, len, shade(col, -0.4)); for (let k = y + 3; k < y + len; k += 8) rect(c, x - 1, k, th + 2, 2, shade(col, -0.2)); }
+  else { rect(c, x, y, len, th, col); rect(c, x, y, len, 1, shade(col, 0.4)); rect(c, x, y + th - 1, len, 1, shade(col, -0.4)); for (let k = x + 3; k < x + len; k += 8) rect(c, k, y - 1, 2, th + 2, shade(col, -0.2)); }
+}
+function barrel(c, x, y, len, th, col) { // horizontal gun barrel pointing left, muzzle at x
+  rect(c, x + 3, y, len - 3, th, col); rect(c, x + 3, y, len - 3, 1, shade(col, 0.45));
+  rect(c, x, y - 1, 4, th + 2, shade(col, -0.25)); rect(c, x, y - 1, 4, 1, shade(col, 0.2));
+  rect(c, x + len - 6, y - 1, 5, th + 2, shade(col, -0.1));
+  rect(c, x, y + (th >> 1), 1, 1, '#0b0c15');
+}
+// sprite for an aiming turret barrel (points right; rotate when drawing)
+function barrelSpr(len, th, col) {
+  return mkCanvas(len + 2, th + 4, c => { barrel(c, 1, 2, len, th, col); }, true);
+}
 // ---------- 5x7 bitmap font ----------
 const FONT = {
   'A': [14, 17, 17, 31, 17, 17, 17], 'B': [30, 17, 17, 30, 17, 17, 30], 'C': [14, 17, 16, 16, 16, 17, 14], 'D': [30, 17, 17, 17, 17, 17, 30],

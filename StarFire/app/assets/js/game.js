@@ -6,16 +6,16 @@ const WPN = [
   { name: 'HOMING', col: '#ff4fd8', sp: 'MISSILE SWARM' },
 ];
 const DIFF = [
-  { name: 'EASY', bs: 0.78, fire: 0.7, dmg: 1, credits: 5, hp: 0.8 },
-  { name: 'NORMAL', bs: 1, fire: 1, dmg: 2, credits: 3, hp: 1 },
-  { name: 'HARD', bs: 1.22, fire: 1.35, dmg: 2, credits: 2, hp: 1.25 },
+  { name: 'EASY', bs: 0.78, fire: 0.7, dmg: 1, credits: 5, hp: 0.8, gap: 3.6, count: 0.85, cap: 12, fill: 3.2 },
+  { name: 'NORMAL', bs: 1, fire: 1, dmg: 2, credits: 3, hp: 1, gap: 2.0, count: 1.5, cap: 30, fill: 1.0 },
+  { name: 'HARD', bs: 1.2, fire: 1.3, dmg: 2, credits: 2, hp: 1.2, gap: 1.6, count: 1.8, cap: 36, fill: 0.8 },
 ];
 const STAGES = [
-  { name: 'NEON RAIN', pool: ['scoutLine', 'scoutV', 'dartWave', 'droneHover', 'scoutSine', 'pods'], song: 's1' },
-  { name: 'INDUSTRIAL CORE', pool: ['beeSwarm', 'beeSwarm', 'dartWave', 'droneHover', 'scoutV', 'pods'], song: 's2' },
-  { name: 'NEON HARBOR', pool: ['mantaDive', 'boats', 'mantaDive', 'dartWave', 'scoutSine', 'beeSwarm'], song: 's3' },
-  { name: 'SKYWAY RUSH', pool: ['carRush', 'carRush', 'dartWave', 'mantaDive', 'droneHover', 'pods'], song: 's4' },
-  { name: 'PYRAMID SPIRE', pool: ['dartWave', 'droneHover', 'mantaDive', 'beeSwarm', 'pods', 'carRush', 'scoutV'], song: 's5' },
+  { name: 'NEON RAIN', pool: ['scoutLine', 'scoutV', 'dartWave', 'droneHover', 'scoutSine', 'pods', 'gnatSwarm', 'interceptors'], fill: ['scout', 'gnat'], mid: ['heavy', 'frigate'], song: 's1' },
+  { name: 'INDUSTRIAL CORE', pool: ['beeSwarm', 'beeSwarm', 'dartWave', 'droneHover', 'tanks', 'mines', 'gnatSwarm', 'snipers'], fill: ['bee', 'gnat'], mid: ['heavy', 'frigate'], song: 's2' },
+  { name: 'NEON HARBOR', pool: ['mantaDive', 'boats', 'mantaDive', 'dartWave', 'mines', 'interceptors', 'snipers', 'beeSwarm'], fill: ['manta', 'scout', 'mine'], mid: ['frigate', 'heavy'], song: 's3' },
+  { name: 'SKYWAY RUSH', pool: ['carRush', 'carRush', 'interceptors', 'mantaDive', 'droneHover', 'tanks', 'snipers', 'gnatSwarm'], fill: ['car', 'interceptor'], mid: ['heavy', 'frigate'], song: 's4' },
+  { name: 'PYRAMID SPIRE', pool: ['dartWave', 'droneHover', 'mantaDive', 'beeSwarm', 'pods', 'carRush', 'interceptors', 'snipers', 'mines', 'gnatSwarm', 'tanks'], fill: ['interceptor', 'gnat', 'mine'], mid: ['frigate', 'heavy'], song: 's5' },
 ];
 const SUBS = { M: 'MISSILE', O: 'OPTION' };
 const MAX_LIFE = 8;
@@ -41,6 +41,7 @@ function newRun(stage, carry) {
   };
   E.length = PB.length = EB.length = IT.length = FX.length = PT.length = TXT.length = 0;
   G.banner = { a: 'STAGE ' + String(stage + 1).padStart(2, '0'), b: STAGES[stage].name, t: 3.2 };
+  G.bossPre = createBoss(stage);
   Sfx.playSong(STAGES[stage].song);
   Store.set('save', { stage, score: G.score, pow: P.pow, wpn: P.wpn });
 }
@@ -48,49 +49,83 @@ function newRun(stage, carry) {
 // ---------------- stage script ----------------
 function buildScript(si) {
   const rng = mulberry(777 + si * 31), pool = STAGES[si].pool, ev = [];
-  let t = 3.5;
-  while (t < 84) {
-    if (t > 42 && t < 50) { t = 50; continue; }
+  let t = 3;
+  while (t < 86) {
+    if (t > 38 && t < 47) { t = 47; continue; }
     ev.push({ t, w: pool[rng() * pool.length | 0], y: 60 + rng() * (H - 130), s: rng() });
-    t += 3.4 + rng() * 1.8 - si * 0.2;
+    t += (D().gap + rng() * 1.4) * (1 - si * 0.04);
   }
-  ev.push({ t: 43, w: 'heavy', y: H / 2, s: 0.5 });
-  if (si >= 2) ev.push({ t: 70, w: 'heavy', y: H / 2, s: 0.2 });
+  ev.push({ t: 39, w: STAGES[si].mid[0], y: H / 2, s: 0.5 });
+  if (si >= 1) ev.push({ t: 68, w: STAGES[si].mid[1], y: H / 2, s: 0.2 });
   ev.sort((a, b) => a.t - b.t);
   return ev;
 }
 function later(dt, fn) { G.pend.push({ t: dt, fn }); }
+function N(n) { return Math.max(1, Math.round(n * D().count)); }
 const WAVES = {
-  scoutLine(y, s) { for (let i = 0; i < 5; i++) later(i * 0.22, () => spawn('scout', W + 14, y, { carrier: i === 4 && s < 0.6 })); },
-  scoutV(y, s) { const o = [[0, 0], [1, -12], [1, 12], [2, -24], [2, 24]]; o.forEach((p, i) => later(p[0] * 0.18, () => spawn('scout', W + 14, y + p[1], { carrier: i === 0 && s < 0.5 }))); },
-  scoutSine(y, s) { for (let i = 0; i < 6; i++) later(i * 0.25, () => spawn('scout', W + 14, y, { amp: 30, carrier: i === 5 && s < 0.55 })); },
-  dartWave(y, s) { for (let i = 0; i < 4; i++) later(i * 0.45, () => spawn('dart', W + 20, clamp(y + (i % 2 ? 22 : -22), 50, H - 50), { carrier: i === 3 && s < 0.6 })); },
-  droneHover(y, s) { spawn('drone', W + 16, clamp(y - 25, 45, H - 60), { tx: W - 70, carrier: s < 0.5 }); later(0.5, () => spawn('drone', W + 16, clamp(y + 30, 60, H - 45), { tx: W - 120 })); },
-  beeSwarm(y, s) { for (let i = 0; i < 8; i++) later(i * 0.16, () => spawn('bee', W + 12, i % 2 ? 50 + i * 4 : H - 50 - i * 4, { carrier: i === 7 && s < 0.55 })); },
-  mantaDive(y, s) { for (let i = 0; i < 4; i++) later(i * 0.4, () => spawn('manta', W - 40 - i * 30, i % 2 ? -14 : H + 14, { carrier: i === 3 && s < 0.6 })); },
-  boats(y, s) { spawn('boat', W + 30, 218, { carrier: s < 0.6 }); later(2.2, () => spawn('boat', W + 30, 230, {})); },
-  carRush(y, s) { const lanes = [70, 110, 150, 190]; for (let i = 0; i < 6; i++) later(i * 0.3, () => spawn('car', W + 14, lanes[(i * 3 + (s * 4 | 0)) % 4], { carrier: i === 5 && s < 0.6 })); },
-  pods(y, s) { for (let i = 0; i < 3; i++) later(i * 0.7, () => spawn('pod', W + 12, 60 + i * 60, { carrier: i === 1 && s < 0.5 })); },
-  heavy() { spawn('heavy', W + 40, H / 2, { carrier: true, drops: 2 }); },
+  scoutLine(y, s) { const n = N(5); for (let i = 0; i < n; i++) later(i * 0.2, () => spawn('scout', W + 14, y, { carrier: i === n - 1 && s < 0.6 })); },
+  scoutV(y, s) { const o = [[0, 0], [1, -12], [1, 12], [2, -24], [2, 24], [3, -36], [3, 36]].slice(0, N(5)); o.forEach((p, i) => later(p[0] * 0.18, () => spawn('scout', W + 14, clamp(y + p[1], 40, H - 30), { carrier: i === 0 && s < 0.5 }))); },
+  scoutSine(y, s) { const n = N(6); for (let i = 0; i < n; i++) later(i * 0.22, () => spawn('scout', W + 14, y, { amp: 30, carrier: i === n - 1 && s < 0.55 })); },
+  dartWave(y, s) { const n = N(4); for (let i = 0; i < n; i++) later(i * 0.4, () => spawn('dart', W + 20, clamp(y + (i % 2 ? 24 : -24), 50, H - 50), { carrier: i === n - 1 && s < 0.6 })); },
+  droneHover(y, s) { const n = N(2); for (let i = 0; i < n; i++) later(i * 0.5, () => spawn('drone', W + 16, clamp(y - 30 + i * 32, 45, H - 45), { tx: W - 60 - i * 45, carrier: i === 0 && s < 0.5 })); },
+  beeSwarm(y, s) { const n = N(8); for (let i = 0; i < n; i++) later(i * 0.14, () => spawn('bee', W + 12, i % 2 ? 50 + i * 4 : H - 50 - i * 4, { carrier: i === n - 1 && s < 0.55 })); },
+  mantaDive(y, s) { const n = N(4); for (let i = 0; i < n; i++) later(i * 0.35, () => spawn('manta', W - 40 - i * 26, i % 2 ? -14 : H + 14, { carrier: i === n - 1 && s < 0.6 })); },
+  boats(y, s) { const n = N(2); for (let i = 0; i < n; i++) later(i * 1.6, () => spawn('boat', W + 30, i % 2 ? 230 : 218, { carrier: i === 0 && s < 0.6 })); },
+  carRush(y, s) { const lanes = [70, 110, 150, 190], n = N(6); for (let i = 0; i < n; i++) later(i * 0.26, () => spawn('car', W + 14, lanes[(i * 3 + (s * 4 | 0)) % 4], { carrier: i === n - 1 && s < 0.6 })); },
+  pods(y, s) { const n = N(3); for (let i = 0; i < n; i++) later(i * 0.6, () => spawn('pod', W + 12, 55 + (i % 4) * 50, { carrier: i === 1 && s < 0.5 })); },
+  interceptors(y, s) { const n = N(4); for (let i = 0; i < n; i++) later(i * 0.3, () => spawn('interceptor', W + 16, i % 2 ? 60 + i * 6 : H - 60 - i * 6, { carrier: i === n - 1 && s < 0.55 })); },
+  mines(y, s) { const n = N(5); for (let i = 0; i < n; i++) later(i * 0.55, () => spawn('mine', W + 12, 50 + ((i * 53 + s * 200) % (H - 110)), { carrier: i === 2 && s < 0.5 })); },
+  gnatSwarm(y, s) { const n = N(10); for (let i = 0; i < n; i++) later(i * 0.11, () => spawn('gnat', W + 8, y, { ph: 0, carrier: i === n - 1 && s < 0.6 })); },
+  snipers(y, s) { const n = N(2); for (let i = 0; i < n; i++) later(i * 0.8, () => spawn('sniper', W + 18, i % 2 ? H - 70 : 60, { tx: W - 40 - i * 30, carrier: i === 0 && s < 0.5 })); },
+  tanks(y, s) { const n = N(2); for (let i = 0; i < n; i++) later(i * 1.8, () => spawn('tank', W + 30, H - 62 - (i % 2) * 34, { carrier: i === 0 && s < 0.6 })); },
+  heavy() { spawn('heavy', W + 50, H / 2, { carrier: true, drops: 2 }); },
+  frigate() { spawn('frigate', W + 60, H / 2, { carrier: true, drops: 2 }); },
 };
 
 // ---------------- enemies ----------------
+// hw/hh: rectangular hitbox half extents for long ships
 const ETYPE = {
   scout: { hp: 2, r: 7, val: 100, sp: 3 },
   dart: { hp: 5, r: 9, val: 200, sp: 5 },
   drone: { hp: 12, r: 10, val: 300, sp: 8 },
   bee: { hp: 3, r: 7, val: 150, sp: 4 },
   manta: { hp: 7, r: 10, val: 250, sp: 6 },
-  boat: { hp: 24, r: 14, val: 500, sp: 10 },
+  boat: { hp: 24, r: 14, val: 500, sp: 10, hw: 28, hh: 9 },
   car: { hp: 4, r: 8, val: 150, sp: 4 },
   pod: { hp: 14, r: 9, val: 350, sp: 8 },
-  heavy: { hp: 170, r: 22, val: 3000, sp: 35 },
+  interceptor: { hp: 4, r: 8, val: 250, sp: 5 },
+  mine: { hp: 6, r: 8, val: 200, sp: 4 },
+  gnat: { hp: 1, r: 5, val: 60, sp: 2 },
+  sniper: { hp: 10, r: 10, val: 400, sp: 8 },
+  tank: { hp: 30, r: 13, val: 600, sp: 12, hw: 27, hh: 12 },
+  heavy: { hp: 170, r: 22, val: 3000, sp: 35, hw: 42, hh: 22 },
+  frigate: { hp: 240, r: 24, val: 4000, sp: 40, hw: 54, hh: 18 },
 };
+function enemyHit(e, x, y, r) {
+  if (e.hw) return Math.abs(x - e.x) < e.hw + r && Math.abs(y - e.y) < e.hh + r;
+  return dist2(x, y, e.x, e.y) < (e.r + r) * (e.r + r);
+}
+// aiming turret helpers (angle smoothing + muzzle position)
+function aimTurret(e, k, x, y, dt, speed, lim) {
+  let a = aimAt(x, y);
+  if (lim) a = clamp(((a + TAU) % TAU), lim[0], lim[1]);
+  const cur = e[k] === undefined ? Math.PI : e[k];
+  const da = ((a - cur + Math.PI * 3) % TAU) - Math.PI;
+  e[k] = cur + clamp(da, -speed * dt, speed * dt);
+  return e[k];
+}
+function drawTurret(x, y, ang, base, brl) {
+  g.drawImage(base, Math.round(x - base.width / 2), Math.round(y - base.height / 2 - 2));
+  const q = Math.round(ang / (Math.PI / 16)) * (Math.PI / 16);
+  g.save(); g.translate(Math.round(x), Math.round(y - 2)); g.rotate(q - Math.PI);
+  g.drawImage(brl, -brl.width, -Math.floor(brl.height / 2)); g.restore();
+}
+function muzzleOf(x, y, ang, len) { return [x + Math.cos(ang) * len, y - 2 + Math.sin(ang) * len]; }
 function spawn(type, x, y, o) {
   o = o || {};
   const d = ETYPE[type];
   const hp = Math.ceil(d.hp * D().hp * (1 + G.stage * 0.18));
-  const e = Object.assign({ type, x, y, vx: 0, vy: 0, hp, maxhp: hp, r: d.r, val: d.val, spv: d.sp, t: 0, flash: 0, fireT: rnd(0.6, 1.6) / D().fire, y0: y, spr: ART[type], sprF: ART[type + 'F'] }, o);
+  const e = Object.assign({ type, x, y, vx: 0, vy: 0, hp, maxhp: hp, r: d.r, hw: d.hw, hh: d.hh, val: d.val, spv: d.sp, t: 0, flash: 0, fireT: rnd(0.6, 1.6) / D().fire, y0: y, spr: ART[type], sprF: ART[type + 'F'] }, o);
   E.push(e); return e;
 }
 function aimAt(x, y) { return angTo(x, y, P.x + 6, P.y); }
@@ -149,44 +184,146 @@ function updateEnemy(e, dt) {
       e.vx = e.t < 1.6 ? -70 : -22; e.y = e.y0 + Math.sin(e.t * 1.5) * 10;
       if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 2.2 / D().fire; ring(e.x, e.y, 8 + st, 70, e.t, ART.ebPink); Sfx.ebullet(); }
       break;
-    case 'heavy':
+    case 'heavy': {
+      // two aiming turrets on the top/bottom armor + nose cannons
+      const tA = aimTurret(e, 'ta', e.x - 4, e.y - 25, dt, 2.5), tB = aimTurret(e, 'tb', e.x - 4, e.y + 25, dt, 2.5);
       if (e.t < 2) e.x = lerp(e.x, W - 80, dt * 2);
-      else if (e.t < 16) {
-        e.y = H / 2 + Math.sin((e.t - 2) * 0.9) * 60;
+      else if (e.t < 17) {
+        e.y = H / 2 + Math.sin((e.t - 2) * 0.9) * 58;
+        if ((e.tt = (e.tt || 1.2) - dt) <= 0 && canFire(e)) {
+          e.tt = 0.7 / D().fire;
+          for (const [a, oy] of [[tA, -25], [tB, 25]]) { const [mx, my] = muzzleOf(e.x - 4, e.y + oy, a, 16); ebullet(mx, my, a, 150, ART.ebYellow); muzzleFx(mx, my); }
+        }
         if ((e.fireT -= dt) <= 0 && canFire(e)) {
-          e.fireT = 0.9 / D().fire; e.pat = (e.pat || 0) + 1;
+          e.fireT = 1.1 / D().fire; e.pat = (e.pat || 0) + 1;
           if (e.pat % 3 === 0) ring(e.x - 20, e.y, 14 + st * 2, 85, e.t, ART.ebPink);
-          else if (e.pat % 3 === 1) fan(e.x - 30, e.y, 5, 0.6, 130, aimAt(e.x, e.y), ART.ebYellow);
-          else for (let i = 0; i < 4; i++) later(i * 0.08, () => { if (E.includes(e)) ebullet(e.x - 30, e.y + (i % 2 ? 10 : -10), Math.PI, 170, ART.ebFlame, { r: 3 }); });
+          else if (e.pat % 3 === 1) fan(e.x - 34, e.y, 5, 0.6, 130, aimAt(e.x, e.y), ART.ebPink);
+          else for (let i = 0; i < 6; i++) later(i * 0.08, () => { if (E.includes(e)) { ebullet(e.x - 46, e.y + (i % 2 ? 11 : -12), Math.PI, 170, ART.ebFlame, { r: 3 }); muzzleFx(e.x - 46, e.y + (i % 2 ? 11 : -12)); } });
           Sfx.ebullet();
         }
       } else { e.vx -= 60 * dt; }
       break;
+    }
+    case 'frigate': {
+      const tA = aimTurret(e, 'ta', e.x - 28, e.y - 18, dt, 2.2), tB = aimTurret(e, 'tb', e.x + 18, e.y + 20, dt, 2.2);
+      if (e.t < 2.2) e.x = lerp(e.x, W - 76, dt * 2);
+      else if (e.t < 19) {
+        e.y = H / 2 + Math.sin((e.t - 2) * 0.7) * 50;
+        if ((e.tt = (e.tt || 1) - dt) <= 0 && canFire(e)) {
+          e.tt = 0.9 / D().fire;
+          const [m1x, m1y] = muzzleOf(e.x - 28, e.y - 18, tA, 22); fan(m1x, m1y, 2, 0.12, 150, tA, ART.ebYellow); muzzleFx(m1x, m1y);
+          const [m2x, m2y] = muzzleOf(e.x + 18, e.y + 20, tB, 22); fan(m2x, m2y, 2, 0.12, 150, tB, ART.ebYellow); muzzleFx(m2x, m2y);
+        }
+        if ((e.mt = (e.mt || 2) - dt) <= 0 && canFire(e)) {
+          e.mt = 2.6 / D().fire; Sfx.missile();
+          for (let k = 0; k < 4; k++) later(k * 0.15, () => { if (E.includes(e)) ebullet(e.x + 20 + k * 5, e.y - 14, -Math.PI / 2 - 0.3, 90, ART.emissile, { homing: 1.8, life: 4.5, r: 3, rot: true }); });
+        }
+        if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 1.6 / D().fire; fan(e.x - 56, e.y, 7, 0.9, 115, Math.PI + Math.sin(e.t) * 0.3, ART.ebPink); Sfx.ebullet(); }
+      } else { e.vx -= 50 * dt; }
+      break;
+    }
+    case 'interceptor':
+      if (e.t < 0.7) { e.vx = -230; e.vy = 0; }
+      else if (e.t < 1.9) {
+        e.vx += 330 * dt; e.vy = clamp((P.y - e.y) * 1.4, -90, 90);
+        if (!e.shot && e.t > 1.1 && canFire(e)) { e.shot = 1; fan(e.x - 10, e.y, st >= 2 ? 3 : 1, 0.3, 140, aimAt(e.x, e.y), ART.ebPink); }
+      } else { e.vx = Math.min(240, e.vx + 300 * dt); e.vy *= 0.95; }
+      e.flip = e.vx > 0;
+      break;
+    case 'mine': {
+      e.vx = -30; e.y = e.y0 + Math.sin(e.t * 2) * 4;
+      const near = !P.dead && dist2(e.x, e.y, P.x, P.y) < 55 * 55;
+      if ((near || e.t > 7) && !e.arm) e.arm = 0.7;
+      if (e.arm) { e.arm -= dt; if (e.arm <= 0) { ring(e.x, e.y, 10 + st, 85, rnd(0, 1), ART.ebOrange); boom(e.x, e.y, 0.8); Sfx.boom(0); E.splice(E.indexOf(e), 1); return; } }
+      break;
+    }
+    case 'gnat':
+      e.vx = -150 - st * 10; e.y = e.y0 + Math.sin(e.t * 4) * 36;
+      if (st >= 2 && !e.shot && e.t > 1 && Math.random() < 0.004 && canFire(e)) { e.shot = 1; ebullet(e.x, e.y, aimAt(e.x, e.y), 110, ART.ebCyan); }
+      break;
+    case 'sniper': {
+      if (e.t < 1.0) { e.x = lerp(e.x, e.tx, dt * 3); break; }
+      e.y += Math.sin(e.t * 2) * 0.3;
+      e.cyc = (e.cyc || 0) + dt;
+      if (e.cyc > 0.4 && e.cyc < 1.4) { if (e.lock === undefined) e.lock = aimAt(e.x - 16, e.y - 1); }
+      else if (e.cyc >= 1.4 && e.lock !== undefined && canFire(e)) {
+        for (let k = 0; k < 5; k++) later(k * 0.05, () => { if (E.includes(e)) ebullet(e.x - 18, e.y - 1, e.lock, 260, ART.ebCyan, { r: 2 }); });
+        muzzleFx(e.x - 18, e.y - 1, '#5fe3ff'); Sfx.laser(); e.shots = (e.shots || 0) + 1;
+        later(0.3, () => { e.lock = undefined; }); e.cyc = -0.9;
+      }
+      if (e.shots >= 2) { e.vy += (e.y < H / 2 ? -80 : 80) * dt; }
+      break;
+    }
+    case 'tank': {
+      e.vx = -26; e.y = e.y0 + Math.sin(e.t * 2.4) * 1.5;
+      const a = aimTurret(e, 'ta', e.x + 2, e.y - 12, dt, 2, [Math.PI * 0.95, Math.PI * 1.75]);
+      if ((e.fireT -= dt) <= 0 && canFire(e)) {
+        e.fireT = 1.8 / D().fire;
+        for (let k = 0; k < 3; k++) later(k * 0.12, () => { if (!E.includes(e)) return; const [mx, my] = muzzleOf(e.x + 2, e.y - 12, e.ta, 18); ebullet(mx, my, e.ta + rnd(-0.06, 0.06), 140, ART.ebYellow); muzzleFx(mx, my); });
+        Sfx.ebullet();
+      }
+      break;
+    }
   }
   e.x += e.vx * dt; e.y += e.vy * dt;
 }
+function muzzleFx(x, y, col) { PT.push({ x, y, vx: 0, vy: 0, life: 0.07, col: col || '#fff6c0', sz: 3, grav: 0, muz: 1 }); }
 function drawEnemy(e) {
-  const s = (e.flash > 0 && (e.type !== 'heavy' || (G.t * 30 | 0) % 3 === 0) ? e.sprF : e.spr);
+  let s = (e.flash > 0 && (!e.hw || (G.t * 30 | 0) % 3 === 0) ? e.sprF : e.spr);
   const x = Math.round(e.x - s.width / 2), y = Math.round(e.y - s.height / 2);
-  if (e.carrier) glow(e.x, e.y, '#ff9a2a', 16 + Math.sin(e.t * 10) * 3, 0.6);
-  g.drawImage(s, x, y);
-  // engine glows / lights
+  if (e.carrier) glow(e.x, e.y, '#ff9a2a', (e.hw ? 30 : 16) + Math.sin(e.t * 10) * 3, 0.6);
   const t = G.t;
-  if (e.type === 'dart') flame(e.x + 17, e.y + 1, 7, 3, '#c040ff', '#ffb0ff', 1, t);
-  else if (e.type === 'scout') flame(e.x + 11, e.y, 6, 2, '#3fa8ff', '#d0f4ff', 1, t);
-  else if (e.type === 'manta') flame(e.x + 15, e.y + 1, 6, 3, '#c040ff', '#ffb0ff', 1, t);
-  else if (e.type === 'car') flame(e.x + 13, e.y + 1, 5, 2, '#ff4fd8', '#fff', 1, t);
-  else if (e.type === 'heavy') { flame(e.x + 35, e.y - 5, 12, 4, '#c040ff', '#ffd0ff', 1, t); flame(e.x + 35, e.y + 5, 12, 4, '#c040ff', '#ffd0ff', 1, t); glow(e.x - 17, e.y, '#ff4fd8', 12, 0.6); }
-  else if (e.type === 'drone') glow(e.x - 3, e.y - 1, '#ff3030', 7, 0.8);
-  else if (e.type === 'pod') glow(e.x - 1, e.y, '#ff3030', 6, 0.8);
-  else if (e.type === 'bee') { glow(e.x - 9, e.y + 0, '#ff8a2a', 6, 0.7); if ((G.t * 30 | 0) % 2) { g.fillStyle = 'rgba(220,235,255,0.6)'; g.fillRect(e.x - 3 | 0, e.y - 10 | 0, 6, 2); } }
-  else if (e.type === 'boat') { g.fillStyle = 'rgba(200,230,255,0.6)'; g.fillRect(e.x + 24 | 0, e.y + 8 | 0, 4 + (G.t * 20 % 4 | 0), 1); }
+  if (e.flip) { g.save(); g.translate(Math.round(e.x), 0); g.scale(-1, 1); g.drawImage(s, -Math.round(s.width / 2), y); g.restore(); }
+  else g.drawImage(s, x, y);
+  // engine glows / lights / turrets
+  switch (e.type) {
+    case 'dart': flame(e.x + 19, e.y + 1, 7, 3, '#c040ff', '#ffb0ff', 1, t); break;
+    case 'scout': flame(e.x + 12, e.y, 6, 2, '#3fa8ff', '#d0f4ff', 1, t); break;
+    case 'manta': flame(e.x + 16, e.y + 1, 6, 3, '#c040ff', '#ffb0ff', 1, t); break;
+    case 'car': flame(e.x + 14, e.y + 1, 5, 2, '#ff4fd8', '#fff', 1, t); break;
+    case 'interceptor': flame(e.flip ? e.x - 16 : e.x + 16, e.y, 8, 3, '#ff6a2a', '#ffe08a', e.flip ? -1 : 1, t); break;
+    case 'gnat': flame(e.x + 7, e.y, 4, 2, '#3fa8ff', '#fff', 1, t); glow(e.x - 3, e.y, '#5fe3ff', 4, 0.7); break;
+    case 'drone': glow(e.x - 3, e.y - 3, '#ff3030', 7, 0.8); break;
+    case 'pod': glow(e.x, e.y, '#ff3030', 6, 0.8); break;
+    case 'bee': glow(e.x - 9, e.y, '#ff8a2a', 6, 0.7); if ((t * 30 | 0) % 2) { g.fillStyle = 'rgba(220,235,255,0.6)'; g.fillRect(e.x - 3 | 0, e.y - 10 | 0, 6, 2); } break;
+    case 'boat': g.fillStyle = 'rgba(200,230,255,0.6)'; g.fillRect(e.x + 26 | 0, e.y + 9 | 0, 4 + (t * 20 % 4 | 0), 1); break;
+    case 'mine': {
+      const bl = e.arm ? (t * 20 | 0) % 2 : (t * 3 | 0) % 2;
+      if (bl) { g.fillStyle = '#ff3030'; g.fillRect(Math.round(e.x) - 1, Math.round(e.y) - 1, 3, 3); glow(e.x, e.y, '#ff3030', e.arm ? 14 : 7, 0.9); }
+      break;
+    }
+    case 'sniper':
+      flame(e.x + 17, e.y, 6, 4, '#3fa8ff', '#fff', 1, t); glow(e.x + 2, e.y - 1, '#5fe3ff', 5, 0.7);
+      if (e.lock !== undefined && e.cyc > 0.4 && e.cyc < 1.4 && (t * 20 | 0) % 2) {
+        g.strokeStyle = 'rgba(255,60,90,0.75)'; g.lineWidth = 1; g.beginPath();
+        g.moveTo(e.x - 18, e.y - 0.5); g.lineTo(e.x - 18 + Math.cos(e.lock) * 700, e.y - 0.5 + Math.sin(e.lock) * 700); g.stroke();
+        glow(e.x - 18, e.y - 1, '#ff3060', 8, 0.9);
+      }
+      break;
+    case 'tank':
+      drawTurret(e.x + 2, e.y - 12, e.ta === undefined ? Math.PI : e.ta, ART.turretBase, ART.turretBarrel);
+      for (let k = 0; k < 4; k++) glow(e.x - 20 + k * 13, e.y + 14, '#3fe8ff', 6, 0.5);
+      break;
+    case 'heavy':
+      drawTurret(e.x - 4, e.y - 25, e.ta === undefined ? Math.PI : e.ta, ART.turretBase, ART.turretBarrel);
+      drawTurret(e.x - 4, e.y + 25, e.tb === undefined ? Math.PI : e.tb, ART.turretBase, ART.turretBarrel);
+      flame(e.x + 46, e.y - 5, 12, 4, '#c040ff', '#ffd0ff', 1, t); flame(e.x + 46, e.y + 6, 12, 4, '#c040ff', '#ffd0ff', 1, t);
+      glow(e.x - 26, e.y + 1, '#ff4fd8', 12, 0.6);
+      break;
+    case 'frigate':
+      drawTurret(e.x - 28, e.y - 18, e.ta === undefined ? Math.PI : e.ta, ART.turretBase2, ART.turretBarrel2);
+      drawTurret(e.x + 18, e.y + 20, e.tb === undefined ? Math.PI : e.tb, ART.turretBase2, ART.turretBarrel2);
+      flame(e.x + 58, e.y - 2, 16, 6, '#c040ff', '#ffd0ff', 1, t);
+      glow(e.x - 52, e.y + 1, '#ff4fd8', 10, 0.7); glow(e.x + 2, e.y - 17, '#5fe3ff', 10, 0.4);
+      break;
+  }
 }
 function killEnemy(e, byBomb) {
   const i = E.indexOf(e); if (i >= 0) E.splice(i, 1);
-  const big = e.type === 'heavy' ? 2 : e.type === 'boat' || e.type === 'drone' || e.type === 'pod' ? 1 : 0;
+  const big = e.type === 'heavy' || e.type === 'frigate' ? 2 : ['boat', 'drone', 'pod', 'tank', 'sniper'].includes(e.type) ? 1 : 0;
+  if (e.type === 'mine') ring(e.x, e.y, 6, 60, rnd(0, 1), ART.ebOrange);
   boom(e.x, e.y, big === 2 ? 2.2 : big ? 1.2 : 0.75);
-  if (big === 2) { for (let k = 0; k < 6; k++) later(k * 0.12, () => boom(e.x + rnd(-25, 25), e.y + rnd(-15, 15), 1.1)); G.shake = 0.4; }
+  if (big === 2) { for (let k = 0; k < 7; k++) later(k * 0.1, () => boom(e.x + rnd(-e.hw, e.hw), e.y + rnd(-e.hh, e.hh), 1.1)); G.shake = 0.4; }
   Sfx.boom(big);
   addScore(e.val);
   G.mult = Math.min(9.9, G.mult + 0.1); G.multT = 3;
@@ -237,7 +374,11 @@ function updatePlayer(dt) {
   }
   p.inv -= dt;
   if (p.enterT > 0) { p.enterT -= dt; p.x = lerp(p.x, 80, dt * 4); input.mdx = input.mdy = 0; }
-  else {
+  else if (G.phase === 'warp') {
+    input.mdx = input.mdy = 0;
+    p.y = lerp(p.y, H / 2, dt * 3);
+    p.x += (G.phaseT < 0.25 ? -40 : 60 + 900 * G.phaseT * G.phaseT) * dt;
+  } else {
     const sens = [0.9, 1.15, 1.4, 1.7][Opt.sens] || 1.4;
     let mx = input.mdx * sens, my = input.mdy * sens; input.mdx = input.mdy = 0;
     const ks = 170 * dt;
@@ -253,7 +394,7 @@ function updatePlayer(dt) {
   if (input.bpress.sp || kpress('KeyC', 'Space', 'KeyE')) useSpecial();
   // main fire (auto)
   p.cd -= dt;
-  if (p.cd <= 0 && p.enterT <= 0) firePlayer();
+  if (p.cd <= 0 && p.enterT <= 0 && G.phase !== 'warp') firePlayer();
   // options
   const want = p.options;
   for (let i = 0; i < want; i++) {
@@ -263,7 +404,7 @@ function updatePlayer(dt) {
     p.optPos[i][0] = lerp(p.optPos[i][0], tx, dt * 10); p.optPos[i][1] = lerp(p.optPos[i][1], ty, dt * 10);
   }
   p.ocd -= dt;
-  if (want && p.ocd <= 0) {
+  if (want && p.ocd <= 0 && G.phase !== 'warp') {
     p.ocd = 0.16;
     for (let i = 0; i < want; i++) {
       const o = p.optPos[i];
@@ -284,7 +425,7 @@ function updatePlayer(dt) {
   if (p.beamT > 0) {
     p.beamT -= dt; G.shake = Math.max(G.shake, 0.08);
     const y0 = p.y - 13, y1 = p.y + 13, x0 = p.x + 20;
-    for (const e of E.slice()) if (e.x > x0 - e.r && e.y + e.r > y0 && e.y - e.r < y1) hurtEnemy(e, 100 * dt, true);
+    for (const e of E.slice()) { const ex = e.hw || e.r, ey = e.hh || e.r; if (e.x + ex > x0 && e.y + ey > y0 && e.y - ey < y1) hurtEnemy(e, 100 * dt, true); }
     if (G.boss && G.boss.active && G.boss.hitBand(x0, y0, y1)) G.boss.damage(95 * dt, p.x + 60, p.y);
     for (let i = EB.length - 1; i >= 0; i--) { const b = EB[i]; if (b.x > x0 && b.y > y0 - 4 && b.y < y1 + 4) { EB.splice(i, 1); sparks(b.x, b.y, '#5fe3ff', 2); } }
     if (Math.random() < 0.5) sparks(rnd(x0, W), p.y + rnd(-10, 10), '#c4f8ff', 1);
@@ -346,7 +487,7 @@ function useSpecial() {
 }
 function hurtPlayer(amount) {
   const p = P;
-  if (p.dead || p.inv > 0 || G.phase === 'clear') return;
+  if (p.dead || p.inv > 0 || G.phase === 'clear' || G.phase === 'warp') return;
   G.mult = 1;
   if (p.shield > 0) {
     p.shield = Math.max(0, p.shield - 34); p.inv = 0.9; Sfx.shieldHit(); vibrate(30);
@@ -408,8 +549,7 @@ function updatePB(dt) {
     let dead = false;
     for (let j = E.length - 1; j >= 0; j--) {
       const e = E[j];
-      if (Math.abs(e.x - b.x) > e.r + b.r + 8 || Math.abs(e.y - b.y) > e.r + b.r) continue;
-      if (dist2(b.x, b.y, e.x, e.y) > (e.r + b.r) * (e.r + b.r)) continue;
+      if (!enemyHit(e, b.x, b.y, b.r)) continue;
       if (b.hitSet) { if (b.hitSet.has(e)) continue; b.hitSet.add(e); }
       sparks(b.x, b.y, b.k === 'lance' ? '#c4f8ff' : '#ffd23a', 2);
       const ehp = e.hp;
@@ -501,22 +641,41 @@ function updateGame(dt) {
   if (G.phase === 'intro') { if (G.phaseT > 2.5) { G.phase = 'play'; G.phaseT = 0; G.t = 0; } }
   else if (G.phase === 'play') {
     while (G.si < G.script.length && G.script[G.si].t <= G.t) { const ev = G.script[G.si++]; WAVES[ev.w](ev.y, ev.s); }
+    if (G.t < 86 && (G.fill = (G.fill || 2) - dt) <= 0) {
+      G.fill = D().fill * rnd(0.7, 1.3);
+      if (E.length < D().cap && !E.some(e => e.hw && e.type !== 'boat' && e.type !== 'tank')) {
+        const k = pick(STAGES[G.stage].fill), y = rnd(50, H - 50);
+        if (k === 'gnat') for (let i = 0; i < 4; i++) later(i * 0.11, () => spawn('gnat', W + 8, y, {}));
+        else if (k === 'manta') spawn('manta', W - rnd(20, 120), Math.random() < 0.5 ? -14 : H + 14, {});
+        else spawn(k, W + 14, y, {});
+      }
+    }
     if (G.si >= G.script.length && G.t > 88 && (E.length === 0 || G.t > 98)) { G.phase = 'warning'; G.phaseT = 0; Sfx.warning(); Sfx.stopMusic(); }
   } else if (G.phase === 'warning') {
-    if (G.phaseT > 3.2) { G.phase = 'boss'; G.phaseT = 0; G.boss = createBoss(G.stage); Sfx.playSong('boss'); }
+    if (G.phaseT > 3.2) { G.phase = 'boss'; G.phaseT = 0; G.boss = G.bossPre || createBoss(G.stage); G.bossPre = null; Sfx.playSong('boss'); }
   } else if (G.phase === 'boss') {
     if (G.boss.gone) { G.phase = 'clear'; G.phaseT = 0; startClear(); }
   } else if (G.phase === 'clear') {
-    P.inv = 1;
-    if (G.phaseT > 7) nextStage();
+    const ci = G.clearInfo, t = G.phaseT - 1.6;
+    if (t > 0) {
+      const skip = t > 0.3 && (input.taps.length || kpress('Enter', 'Space', 'KeyZ'));
+      if (skip) { if (ci.prog < 1) ci.prog = 1; else startWarp(); }
+      ci.prog = Math.max(ci.prog, clamp(t / 2.2, 0, 1));
+      if (ci.prog < 1 && (G.tick = (G.tick || 0) - dt) <= 0) { G.tick = 0.06; Sfx.tick(); }
+      if (ci.prog >= 1 && !ci.added) { G.score += ci.total; ci.added = true; Sfx.power(); updateHigh(); ci.doneT = t; }
+      if (ci.added && t - ci.doneT > 4) startWarp();
+    }
+  } else if (G.phase === 'warp') {
+    if (G.phaseT > 1.2 && !G.leaving) { G.leaving = true; App.transition(nextStage, G.stage < STAGES.length - 1 ? 'STAGE ' + String(G.stage + 2).padStart(2, '0') : ''); }
   }
 
   updatePlayer(dt);
   if (G.phase === 'gameover') return;
   for (let i = E.length - 1; i >= 0; i--) {
     const e = E[i]; updateEnemy(e, dt);
+    if (E[i] !== e) continue;
     if (e.x < -60 || e.x > W + 140 || e.y < -60 || e.y > H + 60) { if (e.t > 1) E.splice(i, 1); continue; }
-    if (!P.dead && P.inv <= 0 && dist2(e.x, e.y, P.x + 4, P.y) < (e.r + 6) * (e.r + 6)) { hurtPlayer(); hurtEnemy(e, 6); }
+    if (!P.dead && P.inv <= 0 && enemyHit(e, P.x + 4, P.y, 5)) { hurtPlayer(); hurtEnemy(e, 6); }
   }
   if (G.boss) {
     G.boss.update(dt);
@@ -539,9 +698,14 @@ function updateFx(dt) {
 }
 function startClear() {
   const lifeB = P.life * 5000, shieldB = Math.round(P.shield) * 100, bossB = 100000 * (G.stage + 1);
-  G.clearInfo = { bossB, lifeB, shieldB, total: bossB + lifeB + shieldB, added: false };
+  G.clearInfo = { bossB, lifeB, shieldB, total: bossB + lifeB + shieldB, added: false, prog: 0, doneT: 0 };
   Sfx.playSong('clear');
   EB.length = 0;
+}
+function startWarp() {
+  if (G.phase !== 'clear') return;
+  if (!G.clearInfo.added) { G.score += G.clearInfo.total; G.clearInfo.added = true; updateHigh(); }
+  G.phase = 'warp'; G.phaseT = 0; Sfx.special(); vibrate(40);
 }
 function nextStage() {
   if (!G.clearInfo.added) { G.score += G.clearInfo.total; G.clearInfo.added = true; }
@@ -601,7 +765,10 @@ function drawItems() {
 }
 function drawFx() {
   for (const f of FX) drawExplosion(f);
-  for (const p of PT) { g.fillStyle = p.col; g.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz); }
+  for (const p of PT) {
+    if (p.muz) { glow(p.x, p.y, '#ffd23a', 12, 0.9); g.fillStyle = p.col; g.fillRect(Math.round(p.x) - 5, Math.round(p.y), 9, 1); g.fillRect(Math.round(p.x), Math.round(p.y) - 3, 1, 7); g.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); continue; }
+    g.fillStyle = p.col; g.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz);
+  }
   for (const t of TXT) { if (t.t > 1 && (t.t * 16 | 0) % 2) continue; text(t.s, t.x, t.y, t.col, 1, 1); }
 }
 function drawGame(dt) {
@@ -717,14 +884,32 @@ function drawOverlays() {
     if (on) text('WARNING!!', cx, H / 2 - 12, '#ff3030', 3, 1);
     text('A HUGE ENEMY IS APPROACHING', cx, H / 2 + 10 - 2, '#ffffff', 1, 1);
   }
-  if (G.phase === 'clear' && G.phaseT > 2) {
-    const ci = G.clearInfo, t = G.phaseT - 2;
-    g.fillStyle = 'rgba(8,9,18,0.75)'; g.fillRect(cx - 150, 62, 300, 130);
-    g.strokeStyle = '#5fd8ff'; g.strokeRect(cx - 149.5, 62.5, 299, 129);
-    text('STAGE ' + String(G.stage + 1).padStart(2, '0') + ' CLEAR!', cx, 72, '#ffd23a', 2, 1);
+  if ((G.phase === 'clear' && G.phaseT > 1.6) || G.phase === 'warp') {
+    const ci = G.clearInfo, t = G.phase === 'warp' ? 99 : G.phaseT - 1.6;
+    const slide = G.phase === 'warp' ? -G.phaseT * 400 : Math.round((1 - Math.min(1, t * 4)) * -120);
+    const px = cx - 150 + slide;
+    g.fillStyle = 'rgba(8,9,18,0.82)'; g.fillRect(px, 58, 300, 140);
+    g.fillStyle = '#ff4fd8'; g.fillRect(px, 58, 300, 1); g.fillStyle = '#3fe8ff'; g.fillRect(px, 197, 300, 1);
+    text('STAGE ' + String(G.stage + 1).padStart(2, '0') + ' CLEAR!', px + 150, 68, '#ffd23a', 2, 1);
     const rows = [['BOSS BONUS', ci.bossB], ['LIFE BONUS', ci.lifeB], ['SHIELD BONUS', ci.shieldB], ['TOTAL', ci.total]];
-    rows.forEach((r, i) => { if (t > 0.5 + i * 0.5) { text(r[0], cx - 120, 100 + i * 16, i === 3 ? '#5fd8ff' : '#ffffff', 1, 0); text(fmtScore(r[1]), cx + 120, 100 + i * 16, i === 3 ? '#ffd23a' : '#ffffff', 1, 2); } });
-    if (G.stage < 4 && t > 3) text('NEXT: ' + STAGES[G.stage + 1].name, cx, 172, '#ff4fd8', 1, 1);
+    rows.forEach((r, i) => {
+      const k = clamp(ci.prog * 4 - i, 0, 1);
+      if (ci.prog * 4 < i) return;
+      text(r[0], px + 30, 96 + i * 16, i === 3 ? '#5fd8ff' : '#ffffff', 1, 0);
+      text(fmtScore(r[1] * k), px + 270, 96 + i * 16, i === 3 ? '#ffd23a' : '#ffffff', 1, 2);
+    });
+    if (ci.added) {
+      if (G.stage < 4) text('NEXT: ' + STAGES[G.stage + 1].name, px + 150, 164, '#ff4fd8', 1, 1);
+      if (G.phase === 'clear' && (G.t * 2.5 | 0) % 2) text('TOQUE PARA CONTINUAR', px + 150, 180, '#ffffff', 1, 1);
+    }
+  }
+  if (G.phase === 'warp') { // speed lines
+    g.globalAlpha = Math.min(1, G.phaseT * 2);
+    for (let i = 0; i < 26; i++) {
+      const y = (i * 41 + 13) % (H - 50) + 30, l = 30 + (i * 17) % 60, x = (W - ((G.phaseT * 1400 + i * 97) % (W + l)));
+      g.fillStyle = i % 3 ? 'rgba(160,220,255,0.7)' : 'rgba(255,79,216,0.7)'; g.fillRect(x | 0, y, l, 1);
+    }
+    g.globalAlpha = 1;
   }
   if (G.phase === 'gameover') {
     g.fillStyle = 'rgba(0,0,0,' + Math.min(0.7, G.phaseT) + ')'; g.fillRect(0, 0, W, H);

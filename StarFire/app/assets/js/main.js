@@ -85,23 +85,36 @@ const App = {
     this.optMenu.items[5].fn = () => { this.state = this.prev === 'game' ? 'game' : 'title'; this.prev = 'title'; };
     Sfx.playSong('menu');
   },
-  toTitle() { updateHigh(); this.state = 'title'; G = null; Sfx.playSong('menu'); this.mainMenu.sel = 0; },
-  startNew() { Store.set('save', null); newRun(0, null); this.state = 'game'; },
+  // fade to black, run fn while the screen is black (hides loading hitches), fade back in
+  transition(fn, label) {
+    if (this.fade && this.fade.dir === 1) return;
+    this.fade = { a: 0, dir: 1, fn, label: label || '', ran: false, hold: 0 };
+  },
+  updateFade(dt) {
+    const f = this.fade; if (!f) return;
+    if (f.dir === 1) {
+      f.a = Math.min(1, f.a + dt * 3.2);
+      if (f.a >= 1) { f.hold++; if (f.hold >= 2 && !f.ran) { f.ran = true; f.fn(); f.dir = -1; } }
+    } else { f.a -= dt * 2.4; if (f.a <= 0) this.fade = null; }
+  },
+  toTitle() { this.transition(() => { updateHigh(); this.state = 'title'; G = null; Sfx.playSong('menu'); this.mainMenu.sel = 0; }); },
+  startNew() { this.transition(() => { Store.set('save', null); newRun(0, null); this.state = 'game'; }, 'STAGE 01'); },
   continueGame() {
     const s = Store.get('save', null);
     if (!s) { this.startNew(); return; }
-    newRun(s.stage, { score: s.score, pow: s.pow, wpn: s.wpn });
-    this.state = 'game';
+    this.transition(() => { newRun(s.stage, { score: s.score, pow: s.pow, wpn: s.wpn }); this.state = 'game'; }, 'STAGE ' + String(s.stage + 1).padStart(2, '0'));
   },
   exit() {
     updateHigh();
     if (window.Android && Android.exit) Android.exit();
     else this.msg = { s: 'OBRIGADO POR JOGAR!', t: 2 };
   },
-  goEnding(score) { updateHigh(); this.state = 'ending'; this.endT = 0; this.endScore = score; Sfx.playSong('clear'); },
+  goEnding(score) { updateHigh(); this.state = 'ending'; this.endT = 0; this.endScore = score; this.endBg = this.endBg || makeBg(4); Sfx.playSong('clear'); },
 
   update(dt) {
     this.t += dt;
+    this.updateFade(dt);
+    if (this.fade && this.fade.dir === 1) { input.taps.length = 0; input.kp = {}; input.bpress = {}; }
     if (this.msg) { this.msg.t -= dt; if (this.msg.t <= 0) this.msg = null; }
     if (this.state === 'title') {
       this.scroll += dt * 30;
@@ -130,6 +143,10 @@ const App = {
       }
     } else if (this.state === 'title' || this.state === 'options') this.drawTitle(dt);
     else if (this.state === 'ending') this.drawEnding(dt);
+    if (this.fade) {
+      g.globalAlpha = clamp(this.fade.a, 0, 1); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+      if (this.fade.label && this.fade.a > 0.6) text(this.fade.label, W / 2, H / 2 - 7, '#5fd8ff', 2, 1);
+    }
     if (this.msg) { g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(0, H / 2 - 14, W, 28); text(this.msg.s, W / 2, H / 2 - 7, '#ffd23a', 2, 1); }
   },
   drawTitle(dt) {

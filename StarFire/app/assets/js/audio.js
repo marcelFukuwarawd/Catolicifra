@@ -77,6 +77,7 @@ const Sfx = (function () {
     shieldHit() { tone('sine', 1200, 300, 0.2, 0.15); },
     special() { noise(1.0, 0.35, 'bandpass', 300, 3000); tone('sawtooth', 80, 800, 0.9, 0.15); },
     laser() { tone('sawtooth', 200, 90, 1.2, 0.12); noise(1.2, 0.12, 'highpass', 4000, 2000); },
+    tick() { tone('square', 1600, 1600, 0.025, 0.04); },
     swap() { tone('square', 440, 880, 0.06, 0.07); },
     select() { tone('square', 660, 660, 0.05, 0.08); tone('square', 990, 990, 0.08, 0.08, sfxBus, ac && ac.currentTime + 0.05); },
     move() { tone('square', 520, 520, 0.04, 0.05); },
