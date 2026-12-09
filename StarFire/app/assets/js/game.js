@@ -11,11 +11,11 @@ const DIFF = [
   { name: 'HARD', bs: 1.2, fire: 1.3, dmg: 2, credits: 2, hp: 1.2, gap: 1.6, count: 1.8, cap: 36, fill: 0.8 },
 ];
 const STAGES = [
-  { name: 'NEON RAIN', pool: ['scoutLine', 'scoutV', 'dartWave', 'droneHover', 'scoutSine', 'pods', 'gnatSwarm', 'interceptors'], fill: ['scout', 'gnat'], mid: ['heavy', 'frigate'], song: 's1' },
-  { name: 'INDUSTRIAL CORE', pool: ['beeSwarm', 'beeSwarm', 'dartWave', 'droneHover', 'tanks', 'mines', 'gnatSwarm', 'snipers'], fill: ['bee', 'gnat'], mid: ['heavy', 'frigate'], song: 's2' },
-  { name: 'NEON HARBOR', pool: ['mantaDive', 'boats', 'mantaDive', 'dartWave', 'mines', 'interceptors', 'snipers', 'beeSwarm'], fill: ['manta', 'scout', 'mine'], mid: ['frigate', 'heavy'], song: 's3' },
-  { name: 'SKYWAY RUSH', pool: ['carRush', 'carRush', 'interceptors', 'mantaDive', 'droneHover', 'tanks', 'snipers', 'gnatSwarm'], fill: ['car', 'interceptor'], mid: ['heavy', 'frigate'], song: 's4' },
-  { name: 'PYRAMID SPIRE', pool: ['dartWave', 'droneHover', 'mantaDive', 'beeSwarm', 'pods', 'carRush', 'interceptors', 'snipers', 'mines', 'gnatSwarm', 'tanks'], fill: ['interceptor', 'gnat', 'mine'], mid: ['frigate', 'heavy'], song: 's5' },
+  { name: 'NEON RAIN', pool: ['scoutLine', 'scoutV', 'dartWave', 'droneHover', 'scoutSine', 'pods', 'gnatSwarm', 'interceptors', 'saucers'], fill: ['scout', 'gnat'], mid: ['heavy', 'frigate'], song: 's1' },
+  { name: 'INDUSTRIAL CORE', pool: ['beeSwarm', 'beeSwarm', 'dartWave', 'droneHover', 'tanks', 'mines', 'gnatSwarm', 'snipers', 'wallTurrets'], fill: ['bee', 'gnat'], mid: ['heavy', 'frigate'], song: 's2' },
+  { name: 'NEON HARBOR', pool: ['mantaDive', 'boats', 'mantaDive', 'dartWave', 'mines', 'interceptors', 'saucers', 'beeSwarm', 'boats'], fill: ['manta', 'scout', 'mine'], mid: ['frigate', 'heavy'], song: 's3' },
+  { name: 'SKYWAY RUSH', pool: ['carRush', 'saucers', 'interceptors', 'mantaDive', 'droneHover', 'tanks', 'snipers', 'gnatSwarm', 'wallTurrets'], fill: ['car', 'interceptor'], mid: ['heavy', 'frigate'], song: 's4' },
+  { name: 'PYRAMID SPIRE', pool: ['dartWave', 'droneHover', 'mantaDive', 'beeSwarm', 'pods', 'carRush', 'interceptors', 'snipers', 'mines', 'gnatSwarm', 'tanks', 'saucers', 'wallTurrets'], fill: ['interceptor', 'gnat', 'mine'], mid: ['frigate', 'heavy'], song: 's5' },
 ];
 const SUBS = { M: 'MISSILE', O: 'OPTION' };
 const MAX_LIFE = 8;
@@ -78,6 +78,8 @@ const WAVES = {
   gnatSwarm(y, s) { const n = N(10); for (let i = 0; i < n; i++) later(i * 0.11, () => spawn('gnat', W + 8, y, { ph: 0, carrier: i === n - 1 && s < 0.6 })); },
   snipers(y, s) { const n = N(2); for (let i = 0; i < n; i++) later(i * 0.8, () => spawn('sniper', W + 18, i % 2 ? H - 70 : 60, { tx: W - 40 - i * 30, carrier: i === 0 && s < 0.5 })); },
   tanks(y, s) { const n = N(2); for (let i = 0; i < n; i++) later(i * 1.8, () => spawn('tank', W + 30, H - 62 - (i % 2) * 34, { carrier: i === 0 && s < 0.6 })); },
+  saucers(y, s) { const n = N(3); for (let i = 0; i < n; i++) later(i * 0.35, () => spawn('saucer', W + 16, clamp(y + (i - 1) * 30, 45, H - 45), { carrier: i === n - 1 && s < 0.55 })); },
+  wallTurrets(y, s) { const n = N(2); for (let i = 0; i < n; i++) later(i * 1.3, () => spawn('wturret', W + 16, i % 2 ? H - 26 : 42, { up: i % 2 === 1, carrier: i === 0 && s < 0.5 })); },
   heavy() { spawn('heavy', W + 50, H / 2, { carrier: true, drops: 2 }); },
   frigate() { spawn('frigate', W + 60, H / 2, { carrier: true, drops: 2 }); },
 };
@@ -87,23 +89,54 @@ const WAVES = {
 const ETYPE = {
   scout: { hp: 2, r: 7, val: 100, sp: 3 },
   dart: { hp: 5, r: 9, val: 200, sp: 5 },
-  drone: { hp: 12, r: 10, val: 300, sp: 8 },
+  drone: { hp: 12, r: 12, val: 300, sp: 8 },
   bee: { hp: 3, r: 7, val: 150, sp: 4 },
   manta: { hp: 7, r: 10, val: 250, sp: 6 },
-  boat: { hp: 24, r: 14, val: 500, sp: 10, hw: 28, hh: 9 },
+  boat: { hp: 26, r: 14, val: 500, sp: 10, hw: 38, hh: 11 },
   car: { hp: 4, r: 8, val: 150, sp: 4 },
-  pod: { hp: 14, r: 9, val: 350, sp: 8 },
+  pod: { hp: 14, r: 11, val: 350, sp: 8 },
   interceptor: { hp: 4, r: 8, val: 250, sp: 5 },
-  mine: { hp: 6, r: 8, val: 200, sp: 4 },
+  mine: { hp: 6, r: 10, val: 200, sp: 4 },
   gnat: { hp: 1, r: 5, val: 60, sp: 2 },
   sniper: { hp: 10, r: 10, val: 400, sp: 8 },
-  tank: { hp: 30, r: 13, val: 600, sp: 12, hw: 27, hh: 12 },
-  heavy: { hp: 170, r: 22, val: 3000, sp: 35, hw: 42, hh: 22 },
-  frigate: { hp: 240, r: 24, val: 4000, sp: 40, hw: 54, hh: 18 },
+  tank: { hp: 32, r: 14, val: 600, sp: 12, hw: 32, hh: 15 },
+  saucer: { hp: 6, r: 10, val: 250, sp: 6 },
+  wturret: { hp: 20, r: 11, val: 400, sp: 8 },
+  heavy: { hp: 180, r: 24, val: 3000, sp: 35, hw: 56, hh: 24 },
+  frigate: { hp: 260, r: 26, val: 4000, sp: 40, hw: 70, hh: 26 },
 };
 function enemyHit(e, x, y, r) {
   if (e.hw) return Math.abs(x - e.x) < e.hw + r && Math.abs(y - e.y) < e.hh + r;
   return dist2(x, y, e.x, e.y) < (e.r + r) * (e.r + r);
+}
+// ---- per-enemy anchor points, in the sprite's design coordinates (drawn facing right, then mirrored) ----
+// eng: [x, y, len, thick, color], tur: [x, y], glow: [x, y, color, radius]
+const ENGC = { b: ['#2a8cff', '#d8f6ff'], p: ['#c040ff', '#ffd0ff'], o: ['#ff6a1a', '#ffe08a'], c: ['#3fe8ff', '#e0ffff'], m: ['#ff4fd8', '#ffffff'] };
+const SPEC = {
+  scout: { eng: [[0, 9.5, 8, 3, 'b']] },
+  dart: { eng: [[0, 10, 10, 3, 'p'], [0, 15, 10, 3, 'p']] },
+  drone: { glow: [[14, 10, '#ff3030', 8]] },
+  bee: { glow: [[28, 12, '#ff3a1a', 5], [0, 17, '#ff2a2a', 6]] },
+  manta: { eng: [[0, 9, 9, 3, 'c']] },
+  saucer: { glow: [[15, 8, '#3fe8ff', 11]] },
+  mine: { glow: [[15, 15, '#b44bff', 10]] },
+  interceptor: { eng: [[0, 10, 10, 4, 'o']] },
+  pod: { glow: [[15, 15, '#ff3030', 7]] },
+  gnat: { eng: [[0, 7.5, 5, 2, 'b']], glow: [[11, 7, '#2ab8ff', 4]] },
+  sniper: { eng: [[0, 10, 7, 4, 'b']] },
+  car: { eng: [[0, 7, 5, 2, 'm']] },
+  wturret: { tur: [[14, 12]] },
+  tank: { tur: [[39, 7]], glow: [[11, 36, '#3fe8ff', 6], [27, 36, '#3fe8ff', 6], [43, 36, '#3fe8ff', 6], [57, 36, '#3fe8ff', 6]] },
+  boat: { tur: [[62, 20]] },
+  heavy: { eng: [[0, 18, 18, 9, 'p'], [0, 44, 18, 9, 'p']], tur: [[60, 12], [60, 50]], glow: [[118, 21, '#b44bff', 6], [118, 40, '#b44bff', 6]] },
+  frigate: { eng: [[0, 40, 20, 9, 'o'], [0, 52, 20, 9, 'o']], tur: [[32, 31], [114, 33], [36, 69]] },
+};
+function sp(e, sx, sy) { const s = e.spr; return [e.flip ? e.x - s.width / 2 + sx : e.x + s.width / 2 - sx, e.y - s.height / 2 + sy]; }
+function turretAt(e, i) { const q = SPEC[e.type].tur[i]; return sp(e, q[0], q[1]); }
+function aimMount(e, i, dt, speed, lim) { const [x, y] = turretAt(e, i); return aimTurret(e, 'a' + i, x, y - 2, dt, speed, lim); }
+function fireMount(e, i, len, opts) {
+  const [x, y] = turretAt(e, i), a = e['a' + i] === undefined ? Math.PI : e['a' + i], [mx, my] = muzzleOf(x, y, a, len);
+  opts = opts || {}; fan(mx, my, opts.n || 1, opts.spread || 0.15, opts.spd || 140, a, opts.spr || ART.ebYellow); muzzleFx(mx, my);
 }
 // aiming turret helpers (angle smoothing + muzzle position)
 function aimTurret(e, k, x, y, dt, speed, lim) {
@@ -152,7 +185,7 @@ function updateEnemy(e, dt) {
       break;
     case 'drone':
       if (e.t < 1.2) { e.x = lerp(e.x, e.tx, dt * 3); e.vx = 0; }
-      else if (e.t < 5) { e.vx = 0; e.y += Math.sin(e.t * 3) * 0.4; if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 1.2 / D().fire; fan(e.x - 10, e.y, 3 + (st >= 3 ? 2 : 0), 0.5, 105, aimAt(e.x, e.y), ART.ebYellow); Sfx.ebullet(); } }
+      else if (e.t < 5) { e.vx = 0; e.y += Math.sin(e.t * 3) * 0.4; if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 1.2 / D().fire; const [gx, gy] = sp(e, 32, 10); fan(gx, gy, 3 + (st >= 3 ? 2 : 0), 0.5, 105, aimAt(gx, gy), ART.ebYellow); muzzleFx(gx, gy); Sfx.ebullet(); } }
       else { e.vx -= 120 * dt; e.vy = (e.y < H / 2 ? -30 : 30); }
       break;
     case 'bee': {
@@ -168,14 +201,6 @@ function updateEnemy(e, dt) {
       if (!e.shot && Math.abs(ty - e.y) < 10 && canFire(e)) { e.shot = 1; fan(e.x, e.y, 3, 0.35, 115, aimAt(e.x, e.y), ART.ebViolet); }
       break;
     }
-    case 'boat':
-      e.vx = -32; e.y = e.y0 + Math.sin(e.t * 2) * 1.5;
-      if ((e.fireT -= dt) <= 0 && canFire(e)) {
-        e.fireT = 1.6 / D().fire;
-        for (let i = 0; i < 3; i++) ebullet(e.x - 4, e.y - 10, -Math.PI / 2 - 0.35 + i * 0.12 + (P.x < e.x ? -0.3 : 0.3), 150, ART.ebOrange, { ay: 90 });
-        if (Math.random() < 0.4) ebullet(e.x, e.y - 8, -Math.PI / 2, 70, ART.emissile, { homing: 1.6, life: 4, r: 3, rot: true });
-      }
-      break;
     case 'car':
       e.vx = -210; if (e.t > 0.6 && !e.sw && Math.random() < 0.02) { e.sw = 1; e.vy = P.y > e.y ? 60 : -60; }
       if (e.sw && Math.abs(e.vy) > 0) e.vy *= 0.97;
@@ -184,41 +209,59 @@ function updateEnemy(e, dt) {
       e.vx = e.t < 1.6 ? -70 : -22; e.y = e.y0 + Math.sin(e.t * 1.5) * 10;
       if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 2.2 / D().fire; ring(e.x, e.y, 8 + st, 70, e.t, ART.ebPink); Sfx.ebullet(); }
       break;
+    case 'boat':
+      e.vx = -32; e.y = e.y0 + Math.sin(e.t * 2) * 1.5;
+      aimMount(e, 0, dt, 2, [Math.PI * 0.95, Math.PI * 1.7]);
+      if ((e.tt = (e.tt || 1) - dt) <= 0 && canFire(e)) { e.tt = 1.4 / D().fire; fireMount(e, 0, 16, { n: 2, spread: 0.12, spd: 145 }); Sfx.ebullet(); }
+      if ((e.fireT -= dt) <= 0 && canFire(e)) {
+        e.fireT = 2.2 / D().fire;
+        for (let k = 0; k < 3; k++) { const [mx, my] = sp(e, 9 + k * 3, 14); ebullet(mx, my, -Math.PI / 2 + (P.x < e.x ? -0.4 : 0.4), 80, ART.emissile, { homing: 1.6, life: 4, r: 3, rot: true }); }
+        Sfx.missile();
+      }
+      break;
+    case 'saucer':
+      e.vx = e.t < 1.2 ? -90 : -45; e.y = e.y0 + Math.sin(e.t * 2.4) * 28;
+      if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 2 / D().fire; ring(e.x, e.y + 6, 6 + st, 75, e.t, ART.ebCyan); Sfx.ebullet(); }
+      break;
+    case 'wturret': {
+      e.vx = -34;
+      aimMount(e, 0, dt, 2.4, e.up ? [Math.PI * 0.95, Math.PI * 1.55] : [Math.PI * 0.45, Math.PI * 1.05]);
+      if ((e.fireT -= dt) <= 0 && canFire(e)) {
+        e.fireT = 2.2 / D().fire;
+        for (let k = 0; k < 6; k++) later(k * 0.07, () => { if (E.includes(e)) fireMount(e, 0, 24, { spd: 170, spr: ART.ebOrange }); });
+        Sfx.ebullet();
+      }
+      break;
+    }
     case 'heavy': {
-      // two aiming turrets on the top/bottom armor + nose cannons
-      const tA = aimTurret(e, 'ta', e.x - 4, e.y - 25, dt, 2.5), tB = aimTurret(e, 'tb', e.x - 4, e.y + 25, dt, 2.5);
-      if (e.t < 2) e.x = lerp(e.x, W - 80, dt * 2);
+      // heavy battle cruiser: two aiming turrets + twin long cannons
+      aimMount(e, 0, dt, 2.5, [Math.PI * 0.55, Math.PI * 1.45]); aimMount(e, 1, dt, 2.5, [Math.PI * 0.55, Math.PI * 1.45]);
+      if (e.t < 2) e.x = lerp(e.x, W - 90, dt * 2);
       else if (e.t < 17) {
-        e.y = H / 2 + Math.sin((e.t - 2) * 0.9) * 58;
-        if ((e.tt = (e.tt || 1.2) - dt) <= 0 && canFire(e)) {
-          e.tt = 0.7 / D().fire;
-          for (const [a, oy] of [[tA, -25], [tB, 25]]) { const [mx, my] = muzzleOf(e.x - 4, e.y + oy, a, 16); ebullet(mx, my, a, 150, ART.ebYellow); muzzleFx(mx, my); }
-        }
+        e.y = H / 2 + Math.sin((e.t - 2) * 0.9) * 52;
+        if ((e.tt = (e.tt || 1.2) - dt) <= 0 && canFire(e)) { e.tt = 0.75 / D().fire; fireMount(e, 0, 22, { spd: 150 }); fireMount(e, 1, 22, { spd: 150 }); }
         if ((e.fireT -= dt) <= 0 && canFire(e)) {
-          e.fireT = 1.1 / D().fire; e.pat = (e.pat || 0) + 1;
-          if (e.pat % 3 === 0) ring(e.x - 20, e.y, 14 + st * 2, 85, e.t, ART.ebPink);
-          else if (e.pat % 3 === 1) fan(e.x - 34, e.y, 5, 0.6, 130, aimAt(e.x, e.y), ART.ebPink);
-          else for (let i = 0; i < 6; i++) later(i * 0.08, () => { if (E.includes(e)) { ebullet(e.x - 46, e.y + (i % 2 ? 11 : -12), Math.PI, 170, ART.ebFlame, { r: 3 }); muzzleFx(e.x - 46, e.y + (i % 2 ? 11 : -12)); } });
+          e.fireT = 1.2 / D().fire; e.pat = (e.pat || 0) + 1;
+          if (e.pat % 3 === 0) { const [x, y] = sp(e, 40, 31); ring(x, y, 14 + st * 2, 85, e.t, ART.ebPink); }
+          else if (e.pat % 3 === 1) for (const cy of [21, 40]) { const [x, y] = sp(e, 120, cy); fan(x, y, 3, 0.4, 130, aimAt(x, y), ART.ebViolet); muzzleFx(x, y); }
+          else for (let i = 0; i < 6; i++) later(i * 0.08, () => { if (!E.includes(e)) return; const [x, y] = sp(e, 120, i % 2 ? 40 : 21); ebullet(x, y, Math.PI, 180, ART.ebFlame, { r: 3 }); muzzleFx(x, y); });
           Sfx.ebullet();
         }
       } else { e.vx -= 60 * dt; }
       break;
     }
     case 'frigate': {
-      const tA = aimTurret(e, 'ta', e.x - 28, e.y - 18, dt, 2.2), tB = aimTurret(e, 'tb', e.x + 18, e.y + 20, dt, 2.2);
-      if (e.t < 2.2) e.x = lerp(e.x, W - 76, dt * 2);
+      // mega carrier: three turrets + vertical missile rack
+      for (let i = 0; i < 3; i++) aimMount(e, i, dt, 2.2, i === 2 ? [Math.PI * 0.5, Math.PI * 1.2] : [Math.PI * 0.8, Math.PI * 1.5]);
+      if (e.t < 2.2) e.x = lerp(e.x, W - 84, dt * 2);
       else if (e.t < 19) {
-        e.y = H / 2 + Math.sin((e.t - 2) * 0.7) * 50;
-        if ((e.tt = (e.tt || 1) - dt) <= 0 && canFire(e)) {
-          e.tt = 0.9 / D().fire;
-          const [m1x, m1y] = muzzleOf(e.x - 28, e.y - 18, tA, 22); fan(m1x, m1y, 2, 0.12, 150, tA, ART.ebYellow); muzzleFx(m1x, m1y);
-          const [m2x, m2y] = muzzleOf(e.x + 18, e.y + 20, tB, 22); fan(m2x, m2y, 2, 0.12, 150, tB, ART.ebYellow); muzzleFx(m2x, m2y);
-        }
+        e.y = H / 2 + Math.sin((e.t - 2) * 0.7) * 40;
+        if ((e.tt = (e.tt || 1) - dt) <= 0 && canFire(e)) { e.tt = 0.9 / D().fire; for (let i = 0; i < 3; i++) fireMount(e, i, 22, { n: 2, spread: 0.12, spd: 150 }); }
         if ((e.mt = (e.mt || 2) - dt) <= 0 && canFire(e)) {
-          e.mt = 2.6 / D().fire; Sfx.missile();
-          for (let k = 0; k < 4; k++) later(k * 0.15, () => { if (E.includes(e)) ebullet(e.x + 20 + k * 5, e.y - 14, -Math.PI / 2 - 0.3, 90, ART.emissile, { homing: 1.8, life: 4.5, r: 3, rot: true }); });
+          e.mt = 2.8 / D().fire; Sfx.missile();
+          for (let k = 0; k < 5; k++) later(k * 0.14, () => { if (!E.includes(e)) return; const [x, y] = sp(e, 50 + k * 6, 3); ebullet(x, y, -Math.PI / 2 - 0.3, 90, ART.emissile, { homing: 1.8, life: 4.5, r: 3, rot: true }); });
         }
-        if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 1.6 / D().fire; fan(e.x - 56, e.y, 7, 0.9, 115, Math.PI + Math.sin(e.t) * 0.3, ART.ebPink); Sfx.ebullet(); }
+        if ((e.fireT -= dt) <= 0 && canFire(e)) { const [x, y] = sp(e, 149, 46); e.fireT = 1.7 / D().fire; fan(x, y, 7, 0.9, 115, Math.PI + Math.sin(e.t) * 0.3, ART.ebPink); Sfx.ebullet(); }
       } else { e.vx -= 50 * dt; }
       break;
     }
@@ -256,12 +299,13 @@ function updateEnemy(e, dt) {
     }
     case 'tank': {
       e.vx = -26; e.y = e.y0 + Math.sin(e.t * 2.4) * 1.5;
-      const a = aimTurret(e, 'ta', e.x + 2, e.y - 12, dt, 2, [Math.PI * 0.95, Math.PI * 1.75]);
+      aimMount(e, 0, dt, 2, [Math.PI * 0.95, Math.PI * 1.75]);
       if ((e.fireT -= dt) <= 0 && canFire(e)) {
         e.fireT = 1.8 / D().fire;
-        for (let k = 0; k < 3; k++) later(k * 0.12, () => { if (!E.includes(e)) return; const [mx, my] = muzzleOf(e.x + 2, e.y - 12, e.ta, 18); ebullet(mx, my, e.ta + rnd(-0.06, 0.06), 140, ART.ebYellow); muzzleFx(mx, my); });
+        for (let k = 0; k < 3; k++) later(k * 0.12, () => { if (E.includes(e)) fireMount(e, 0, 16, { spd: 140 }); });
         Sfx.ebullet();
       }
+      if (Math.random() < 0.25) { const [x, y] = sp(e, 1, 5); PT.push({ x, y, vx: rnd(10, 30), vy: rnd(-25, -10), life: 0.7, col: pick(['#4a4450', '#6a6270']), sz: 2, grav: -8 }); }
       break;
     }
   }
@@ -269,58 +313,60 @@ function updateEnemy(e, dt) {
 }
 function muzzleFx(x, y, col) { PT.push({ x, y, vx: 0, vy: 0, life: 0.07, col: col || '#fff6c0', sz: 3, grav: 0, muz: 1 }); }
 function drawEnemy(e) {
-  let s = (e.flash > 0 && (!e.hw || (G.t * 30 | 0) % 3 === 0) ? e.sprF : e.spr);
+  const flash = e.flash > 0 && (!e.hw || (G.t * 30 | 0) % 3 === 0);
+  let s = flash ? e.sprF : e.spr;
+  if (e.type === 'wturret' && e.up) s = flash ? ART.wturretUpF : ART.wturretUp;
   const x = Math.round(e.x - s.width / 2), y = Math.round(e.y - s.height / 2);
-  if (e.carrier) glow(e.x, e.y, '#ff9a2a', (e.hw ? 30 : 16) + Math.sin(e.t * 10) * 3, 0.6);
-  const t = G.t;
+  if (e.carrier) glow(e.x, e.y, '#ff9a2a', (e.hw ? 34 : 18) + Math.sin(e.t * 10) * 3, 0.6);
+  const t = G.t, S = SPEC[e.type] || {};
+  // things behind the hull
+  if (e.type === 'bee') { // glowing wasp wings (flutter)
+    const fl = (t * 40 | 0) % 2;
+    const [wx, wy] = sp(e, 18, 1);
+    g.globalCompositeOperation = 'lighter';
+    g.drawImage(ART.waspWing, Math.round(wx - 6), Math.round(wy - (fl ? 9 : 6)));
+    g.drawImage(ART.waspWing, Math.round(wx + 1), Math.round(wy - (fl ? 6 : 9)));
+    g.globalCompositeOperation = 'source-over';
+    glow(wx, wy - 3, '#ffa040', 9, 0.4);
+  }
+  if (e.type === 'saucer') { const by = e.y + 9; g.fillStyle = 'rgba(63,232,255,0.18)'; poly(g, [[e.x - 3, by], [e.x + 3, by], [e.x + 9, by + 18], [e.x - 9, by + 18]], 'rgba(63,232,255,0.16)'); }
   if (e.flip) { g.save(); g.translate(Math.round(e.x), 0); g.scale(-1, 1); g.drawImage(s, -Math.round(s.width / 2), y); g.restore(); }
   else g.drawImage(s, x, y);
-  // engine glows / lights / turrets
+  for (const q of S.eng || []) { const [fx, fy] = sp(e, q[0], q[1]); flame(fx, fy, q[2], q[3], ENGC[q[4]][0], ENGC[q[4]][1], e.flip ? -1 : 1, t + q[1]); }
+  for (const q of S.glow || []) { const [gx, gy] = sp(e, q[0], q[1]); glow(gx, gy, q[2], q[3], 0.75); }
+  if (S.tur) {
+    const big = e.type === 'heavy' || e.type === 'frigate';
+    S.tur.forEach((q, i) => {
+      const [tx, ty] = sp(e, q[0], q[1]), a = e['a' + i] === undefined ? Math.PI : e['a' + i];
+      if (e.type === 'wturret') drawTurret(tx, e.up ? y + 8 : ty, a, ART.nullBase, ART.gatling);
+      else drawTurret(tx, ty, a, big ? ART.turretBase2 : ART.turretBase, big ? ART.turretBarrel2 : ART.turretBarrel);
+    });
+  }
   switch (e.type) {
-    case 'dart': flame(e.x + 19, e.y + 1, 7, 3, '#c040ff', '#ffb0ff', 1, t); break;
-    case 'scout': flame(e.x + 12, e.y, 6, 2, '#3fa8ff', '#d0f4ff', 1, t); break;
-    case 'manta': flame(e.x + 16, e.y + 1, 6, 3, '#c040ff', '#ffb0ff', 1, t); break;
-    case 'car': flame(e.x + 14, e.y + 1, 5, 2, '#ff4fd8', '#fff', 1, t); break;
-    case 'interceptor': flame(e.flip ? e.x - 16 : e.x + 16, e.y, 8, 3, '#ff6a2a', '#ffe08a', e.flip ? -1 : 1, t); break;
-    case 'gnat': flame(e.x + 7, e.y, 4, 2, '#3fa8ff', '#fff', 1, t); glow(e.x - 3, e.y, '#5fe3ff', 4, 0.7); break;
-    case 'drone': glow(e.x - 3, e.y - 3, '#ff3030', 7, 0.8); break;
-    case 'pod': glow(e.x, e.y, '#ff3030', 6, 0.8); break;
-    case 'bee': glow(e.x - 9, e.y, '#ff8a2a', 6, 0.7); if ((t * 30 | 0) % 2) { g.fillStyle = 'rgba(220,235,255,0.6)'; g.fillRect(e.x - 3 | 0, e.y - 10 | 0, 6, 2); } break;
-    case 'boat': g.fillStyle = 'rgba(200,230,255,0.6)'; g.fillRect(e.x + 26 | 0, e.y + 9 | 0, 4 + (t * 20 % 4 | 0), 1); break;
     case 'mine': {
-      const bl = e.arm ? (t * 20 | 0) % 2 : (t * 3 | 0) % 2;
-      if (bl) { g.fillStyle = '#ff3030'; g.fillRect(Math.round(e.x) - 1, Math.round(e.y) - 1, 3, 3); glow(e.x, e.y, '#ff3030', e.arm ? 14 : 7, 0.9); }
+      const arm = e.arm ? (t * 20 | 0) % 2 : 0;
+      if (arm) glow(e.x, e.y, '#ff3060', 16, 0.9);
+      if ((t * 12 | 0) % 3 === 0) { // electric arcs
+        g.strokeStyle = 'rgba(160,200,255,0.85)'; g.lineWidth = 1; g.beginPath();
+        const a = rnd(0, TAU); let px = e.x + Math.cos(a) * 10, py = e.y + Math.sin(a) * 10; g.moveTo(px, py);
+        for (let k = 0; k < 3; k++) { px += rnd(-5, 5) + Math.cos(a) * 3; py += rnd(-5, 5) + Math.sin(a) * 3; g.lineTo(px, py); }
+        g.stroke();
+      }
       break;
     }
+    case 'boat': { const [wx, wy] = sp(e, 0, 30); g.fillStyle = 'rgba(200,230,255,0.6)'; g.fillRect(wx | 0, wy | 0, 6 + (t * 20 % 4 | 0), 1); g.fillRect(wx + 3 | 0, wy - 2 | 0, 4, 1); break; }
     case 'sniper':
-      flame(e.x + 17, e.y, 6, 4, '#3fa8ff', '#fff', 1, t); glow(e.x + 2, e.y - 1, '#5fe3ff', 5, 0.7);
       if (e.lock !== undefined && e.cyc > 0.4 && e.cyc < 1.4 && (t * 20 | 0) % 2) {
         g.strokeStyle = 'rgba(255,60,90,0.75)'; g.lineWidth = 1; g.beginPath();
         g.moveTo(e.x - 18, e.y - 0.5); g.lineTo(e.x - 18 + Math.cos(e.lock) * 700, e.y - 0.5 + Math.sin(e.lock) * 700); g.stroke();
         glow(e.x - 18, e.y - 1, '#ff3060', 8, 0.9);
       }
       break;
-    case 'tank':
-      drawTurret(e.x + 2, e.y - 12, e.ta === undefined ? Math.PI : e.ta, ART.turretBase, ART.turretBarrel);
-      for (let k = 0; k < 4; k++) glow(e.x - 20 + k * 13, e.y + 14, '#3fe8ff', 6, 0.5);
-      break;
-    case 'heavy':
-      drawTurret(e.x - 4, e.y - 25, e.ta === undefined ? Math.PI : e.ta, ART.turretBase, ART.turretBarrel);
-      drawTurret(e.x - 4, e.y + 25, e.tb === undefined ? Math.PI : e.tb, ART.turretBase, ART.turretBarrel);
-      flame(e.x + 46, e.y - 5, 12, 4, '#c040ff', '#ffd0ff', 1, t); flame(e.x + 46, e.y + 6, 12, 4, '#c040ff', '#ffd0ff', 1, t);
-      glow(e.x - 26, e.y + 1, '#ff4fd8', 12, 0.6);
-      break;
-    case 'frigate':
-      drawTurret(e.x - 28, e.y - 18, e.ta === undefined ? Math.PI : e.ta, ART.turretBase2, ART.turretBarrel2);
-      drawTurret(e.x + 18, e.y + 20, e.tb === undefined ? Math.PI : e.tb, ART.turretBase2, ART.turretBarrel2);
-      flame(e.x + 58, e.y - 2, 16, 6, '#c040ff', '#ffd0ff', 1, t);
-      glow(e.x - 52, e.y + 1, '#ff4fd8', 10, 0.7); glow(e.x + 2, e.y - 17, '#5fe3ff', 10, 0.4);
-      break;
   }
 }
 function killEnemy(e, byBomb) {
   const i = E.indexOf(e); if (i >= 0) E.splice(i, 1);
-  const big = e.type === 'heavy' || e.type === 'frigate' ? 2 : ['boat', 'drone', 'pod', 'tank', 'sniper'].includes(e.type) ? 1 : 0;
+  const big = e.type === 'heavy' || e.type === 'frigate' ? 2 : ['boat', 'drone', 'pod', 'tank', 'sniper', 'wturret'].includes(e.type) ? 1 : 0;
   if (e.type === 'mine') ring(e.x, e.y, 6, 60, rnd(0, 1), ART.ebOrange);
   boom(e.x, e.y, big === 2 ? 2.2 : big ? 1.2 : 0.75);
   if (big === 2) { for (let k = 0; k < 7; k++) later(k * 0.1, () => boom(e.x + rnd(-e.hw, e.hw), e.y + rnd(-e.hh, e.hh), 1.1)); G.shake = 0.4; }

@@ -36,149 +36,180 @@ function buildArt() {
   ], PAL);
   ART.playerFlash = tintOf(ART.player, '#ffffff');
 
-  // ---------------- enemies (all face left) ----------------
-  // dart fighter (grey with magenta)
-  ART.dart = finish(mkCanvas(38, 20, c => {
-    poly(c, [[1, 10], [10, 6], [25, 5], [36, 8], [36, 13], [25, 15], [10, 14]], '#646a7e');
-    poly(c, [[15, 6], [21, 0], [29, 0], [27, 6]], '#4a4f62'); poly(c, [[15, 14], [21, 20], [29, 20], [27, 14]], '#4a4f62');
-    rect(c, 22, 1, 5, 1, PAL.p); rect(c, 22, 18, 5, 1, PAL.p);
-    rect(c, 8, 8, 7, 3, '#0b0c15'); rect(c, 9, 8, 5, 2, PAL.p); rect(c, 10, 8, 2, 1, '#ffd0f4');
-    rect(c, 17, 9, 12, 1, '#3b3f52'); rect(c, 18, 12, 12, 1, PAL.P);
-    vent(c, 29, 8, 5, 5); rect(c, 2, 11, 9, 1, '#3b3f52'); rect(c, 3, 9, 3, 1, '#8e94a8');
+  // ---------------- enemies: drawn facing RIGHT (like the concept sheet), then mirrored to face the player ----------------
+  const R = (w, h, fn, amt) => flipX(finish(mkCanvas(w, h, fn), amt));
+  const CY = '#3fe8ff', PU = '#b44bff', PUd = '#7a2ab0';
+  // SCOUT FIGHTER
+  ART.scout = R(32, 17, c => {
+    poly(c, [[6, 11], [13, 17], [19, 17], [18, 11]], '#3e475c'); rect(c, 15, 15, 3, 1, CY);
+    poly(c, [[1, 6], [3, 1], [6, 1], [8, 5]], '#46506a');
+    poly(c, [[1, 9], [5, 5], [19, 4], [26, 6], [31, 9], [26, 11], [19, 12], [5, 12]], '#56627c');
+    poly(c, [[5, 10], [26, 10], [19, 12], [5, 12]], '#3e475c');
+    poly(c, [[9, 5], [15, 0], [19, 0], [18, 5]], '#4c5770'); rect(c, 15, 1, 3, 1, CY);
+    poly(c, [[17, 5], [22, 4], [26, 7], [18, 7]], '#1a6ab8'); rect(c, 20, 5, 2, 1, '#c4f8ff');
+    rect(c, 0, 8, 3, 3, '#2a2d3a'); rect(c, 9, 13, 8, 1, '#c4c9d8'); rect(c, 16, 13, 1, 1, PAL.r); rect(c, 10, 9, 8, 1, '#3e475c');
+  });
+  // STRIKE INTERCEPTOR (grey/purple, twin engines, missiles)
+  ART.dart = R(44, 24, c => {
+    poly(c, [[10, 16], [22, 23], [28, 23], [26, 16]], '#3f4456'); rect(c, 22, 21, 5, 1, PU);
+    poly(c, [[2, 12], [8, 8], [28, 7], [38, 10], [43, 12], [38, 14], [28, 16], [8, 16]], '#545a6e');
+    poly(c, [[12, 8], [22, 0], [28, 0], [26, 8]], '#4a4f62'); rect(c, 22, 1, 5, 1, PU);
+    poly(c, [[30, 8], [33, 5], [35, 5], [34, 8]], '#3f4456');
+    poly(c, [[27, 8], [32, 7], [37, 10], [28, 10]], '#5a2290'); rect(c, 31, 8, 2, 1, '#e0b0ff');
+    panel(c, 1, 8, 11, 4, '#3b3f52'); panel(c, 1, 13, 11, 4, '#3b3f52');
+    rect(c, 14, 18, 10, 2, '#c4c9d8'); rect(c, 24, 18, 2, 2, PAL.r); rect(c, 12, 12, 18, 1, PUd); vent(c, 16, 9, 7, 3, '#545a6e');
+  });
+  // WALKER DRONE (box head, red lens, gatling, 4 legs)
+  ART.drone = R(32, 32, c => {
+    for (const L of [[[10, 19], [12, 19], [5, 26], [3, 31], [1, 31], [3, 25]], [[13, 20], [15, 20], [11, 31], [9, 31]], [[16, 20], [18, 20], [21, 31], [19, 31]], [[19, 19], [21, 19], [28, 25], [30, 31], [28, 31], [26, 26]]]) poly(c, L, '#4a4f62');
+    for (const fx of [0, 8, 19, 28]) rect(c, fx, 30, 4, 2, '#8e94a8');
+    rect(c, 10, 16, 11, 5, '#3b3f52');
+    panel(c, 1, 5, 6, 10, '#4a4f62'); vent(c, 2, 7, 4, 6, '#4a4f62');
+    panel(c, 6, 2, 18, 15, '#6a7088', { rivets: true }); rect(c, 7, 3, 16, 2, '#9098b0');
+    ell(c, 14, 10, 5, 5, '#16161e'); ell(c, 14, 10, 4, 4, '#a01818'); ell(c, 14, 10, 2, 2, '#ff4a3a'); rect(c, 13, 8, 1, 1, '#ffd0c0');
+    rect(c, 20, 0, 1, 3, '#8e94a8'); rect(c, 20, 0, 1, 1, PAL.r);
+    rect(c, 24, 7, 3, 8, '#3b3f52'); for (const yy of [8, 10, 12]) rect(c, 27, yy, 5, 1, '#9aa0b4'); rect(c, 30, 7, 2, 7, '#2a2d3a');
+  });
+  // CYBER-WASP (orange/black, glowing wings, red eyes, stinger)
+  ART.bee = R(34, 24, c => {
+    poly(c, [[0, 17], [3, 15], [3, 19]], '#2a1a10');
+    ell(c, 9, 15, 8, 5, '#e08a1e');
+    for (const xx of [4, 8, 12]) rect(c, xx, 10, 2, 11, '#1a1410');
+    ell(c, 20, 14, 5, 4, '#2a2220'); rect(c, 17, 11, 5, 1, '#ff9a2a');
+    ell(c, 27, 13, 4, 4, '#2a2220'); rect(c, 27, 11, 3, 3, '#ff3a1a'); rect(c, 28, 11, 1, 1, '#ffd0a0');
+    rect(c, 30, 15, 3, 1, '#2a2220');
+    for (const [lx, ln] of [[17, 5], [20, 6], [23, 5]]) rect(c, lx, 17, 1, ln, '#3a2a20');
+  }, 0.75);
+  // DELTA STEALTH (flat dark delta, cyan strip)
+  ART.manta = R(42, 17, c => {
+    poly(c, [[6, 3], [9, 0], [12, 0], [12, 4]], '#3a4052');
+    poly(c, [[0, 3], [12, 4], [41, 8], [12, 13], [0, 14]], '#444a5e');
+    poly(c, [[0, 3], [12, 4], [41, 8], [8, 7]], '#5a6280');
+    poly(c, [[24, 6], [31, 6], [34, 8], [24, 8]], '#14202c'); rect(c, 27, 7, 4, 1, CY);
+    rect(c, 0, 7, 3, 4, '#1a1c26'); rect(c, 3, 8, 14, 1, CY); rect(c, 17, 11, 8, 2, '#2a2d3a'); rect(c, 30, 9, 6, 1, '#2a2d3a');
+  });
+  // SAUCER PROBE (cyan dome UFO)
+  ART.saucer = R(30, 20, c => {
+    ell(c, 15, 8, 7, 7, '#2a8ab0'); ell(c, 13, 6, 3, 2, '#9fe8ff'); rect(c, 12, 5, 2, 1, '#ffffff');
+    ell(c, 15, 12, 14, 4, '#5e667e'); ell(c, 15, 14, 11, 3, '#3e4458');
+    for (let k = 0; k < 7; k++) rect(c, 4 + k * 4, 12, 2, 1, CY);
+    rect(c, 12, 16, 6, 3, '#2a2d3a'); rect(c, 13, 18, 4, 1, CY);
+  });
+  // ORBITAL MINE (spiked sphere, purple core)
+  ART.mine = R(30, 30, c => {
+    for (let k = 0; k < 8; k++) {
+      const a = k * TAU / 8 + TAU / 16, cx = 15, cy = 15;
+      poly(c, [[cx + Math.cos(a - 0.2) * 9, cy + Math.sin(a - 0.2) * 9], [cx + Math.cos(a + 0.2) * 9, cy + Math.sin(a + 0.2) * 9], [cx + Math.cos(a) * 14.5, cy + Math.sin(a) * 14.5]], '#8e94a8');
+      rect(c, Math.round(cx + Math.cos(a) * 13.5) - 1, Math.round(cy + Math.sin(a) * 13.5) - 1, 2, 2, '#ff4fd8');
+    }
+    ell(c, 15, 15, 9, 9, '#4a4f62'); rect(c, 6, 14, 18, 2, '#2a2d3a'); rect(c, 14, 6, 2, 18, '#2a2d3a');
+    ell(c, 15, 15, 5, 5, '#2a0a3e'); ell(c, 15, 15, 3.5, 3.5, PU); rect(c, 14, 14, 2, 2, '#ffe0ff');
+  });
+  // RED DART FIGHTER
+  ART.interceptor = R(40, 19, c => {
+    poly(c, [[10, 12], [19, 19], [24, 19], [23, 12]], '#8a2028');
+    poly(c, [[1, 9], [6, 6], [24, 5], [33, 7], [39, 9], [33, 12], [24, 13], [6, 13]], '#b8323a');
+    poly(c, [[6, 6], [24, 5], [33, 7], [20, 8]], '#e04a4a');
+    poly(c, [[12, 6], [20, 0], [25, 0], [24, 6]], '#8a2028'); rect(c, 20, 1, 4, 1, '#f0f0f0');
+    poly(c, [[24, 6], [29, 6], [33, 8], [25, 8]], '#1a3a6a'); rect(c, 27, 6, 2, 1, '#9fd8ff');
+    panel(c, 0, 7, 9, 6, '#4a4f62'); rect(c, 13, 10, 6, 2, '#2a1418'); rect(c, 36, 8, 3, 2, '#4a4f62'); rect(c, 21, 17, 2, 1, '#f0f0f0');
+  });
+  // SPIKED TURRET DRONE
+  ART.pod = R(30, 30, c => {
+    for (let k = 0; k < 8; k++) { const a = k * TAU / 8, cx = 15, cy = 15; poly(c, [[cx + Math.cos(a - 0.22) * 8, cy + Math.sin(a - 0.22) * 8], [cx + Math.cos(a + 0.22) * 8, cy + Math.sin(a + 0.22) * 8], [cx + Math.cos(a) * 15, cy + Math.sin(a) * 15]], '#a8aec0'); }
+    ell(c, 15, 15, 9, 9, '#565d74'); ell(c, 15, 15, 7, 7, '#6a7088');
+    ell(c, 15, 15, 4.5, 4.5, '#14151f'); ell(c, 15, 15, 3, 3, '#c0201a'); rect(c, 14, 13, 1, 1, '#ffc0b0');
+  });
+  // MICRO POD
+  ART.gnat = R(18, 15, c => {
+    rect(c, 2, 0, 3, 3, '#46506a'); rect(c, 2, 12, 3, 3, '#46506a');
+    ell(c, 8, 7, 7, 6, '#5a6278'); rect(c, 0, 6, 2, 3, '#2a2d3a');
+    ell(c, 11, 7, 3.5, 3.5, '#14151f'); ell(c, 11, 7, 2.5, 2.5, '#2ab8ff'); rect(c, 10, 6, 1, 1, '#e0faff');
+  });
+  // rail sniper drone (kept, restyled)
+  ART.sniper = R(36, 20, c => {
+    panel(c, 4, 4, 16, 12, '#565d74', { rivets: true }); poly(c, [[0, 2], [4, 5], [4, 15], [0, 18]], '#3b3f52');
+    rect(c, 20, 8, 16, 3, '#3b3f52'); rect(c, 20, 8, 16, 1, '#8e94a8'); for (let x = 22; x < 34; x += 3) rect(c, x, 10, 1, 1, CY);
+    rect(c, 12, 7, 6, 4, '#0b0c15'); rect(c, 13, 8, 4, 2, CY); rect(c, 8, 16, 3, 3, '#3b3f52'); rect(c, 14, 16, 3, 3, '#3b3f52');
+  });
+  // hover car (skyway traffic)
+  ART.car = R(28, 12, c => {
+    poly(c, [[1, 8], [3, 4], [10, 2], [19, 3], [24, 4], [28, 7], [25, 10], [4, 10]], '#8a2bb0');
+    poly(c, [[8, 4], [10, 0], [18, 0], [21, 4]], '#2a4a8a'); rect(c, 11, 1, 6, 1, CY);
+    rect(c, 25, 7, 3, 1, PAL.Y); rect(c, 1, 6, 2, 2, PAL.r); rect(c, 4, 9, 21, 1, PAL.p);
+  });
+  // HEAVY WALL/CEILING TURRET (mount + rotating gatling)
+  ART.wturret = finish(mkCanvas(28, 18, c => {
+    panel(c, 0, 0, 28, 5, '#4a4f62'); hazard(c, 2, 1, 24, 2);
+    rect(c, 11, 5, 6, 4, '#3b3f52'); ell(c, 14, 12, 8, 6, '#565d74'); rect(c, 6, 12, 16, 2, '#3b3f52'); rect(c, 12, 10, 4, 2, PAL.r);
   }));
-  // scout: small blue jet
-  ART.scout = finish(mkCanvas(24, 12, c => {
-    poly(c, [[0, 6], [8, 3], [23, 4], [23, 8], [8, 9]], '#4a5068');
-    rect(c, 6, 4, 5, 2, PAL.c); rect(c, 6, 4, 2, 1, '#fff');
-    poly(c, [[12, 4], [17, 0], [21, 0], [19, 4]], '#62687e'); poly(c, [[12, 8], [17, 12], [21, 12], [19, 8]], '#62687e');
-    rect(c, 18, 1, 2, 1, PAL.c); rect(c, 18, 10, 2, 1, PAL.c); rect(c, 13, 6, 8, 1, '#2a2d3a');
-  }));
-  // walker drone with red eye
-  ART.drone = finish(mkCanvas(26, 26, c => {
-    panel(c, 5, 3, 17, 13, '#62687e', { rivets: true });
-    rect(c, 6, 4, 15, 2, '#8e94a8');
-    rect(c, 2, 6, 5, 7, '#3b3f52'); barrel(c, 0, 8, 6, 2, '#4a4f62');
-    rect(c, 7, 7, 7, 5, '#0b0c15'); rect(c, 8, 8, 5, 3, PAL.r); rect(c, 8, 8, 2, 1, '#ffb0a0');
-    vent(c, 15, 7, 5, 6); rect(c, 7, 14, 13, 1, PAL.p);
-    rect(c, 10, 16, 7, 3, '#3b3f52');
-    poly(c, [[8, 17], [11, 17], [7, 24], [3, 25], [4, 23]], '#4a4f62'); poly(c, [[16, 17], [19, 17], [23, 23], [24, 25], [20, 25]], '#4a4f62');
-    rect(c, 2, 24, 4, 1, '#8e94a8'); rect(c, 20, 24, 4, 1, '#8e94a8');
-    rect(c, 12, 0, 1, 3, '#8e94a8'); rect(c, 12, 0, 1, 1, PAL.r);
-  }));
-  // bee drone (industrial)
-  ART.bee = finish(mkCanvas(24, 19, c => {
-    ell(c, 14, 12, 8, 5, '#8a5a2e');
-    for (const xx of [10, 14, 18]) rect(c, xx, 8, 2, 9, '#4a2e16');
-    ell(c, 5, 12, 4, 4, '#3b3f52'); rect(c, 2, 11, 3, 2, PAL.o); rect(c, 2, 11, 1, 1, PAL.Y);
-    rect(c, 20, 11, 3, 2, '#c88a4a'); rect(c, 22, 12, 2, 1, '#2a1a0a');
-    poly(c, [[11, 7], [8, 0], [13, 0], [14, 7]], 'rgba(200,220,255,0.85)');
-    poly(c, [[15, 7], [17, 0], [21, 1], [17, 7]], 'rgba(200,220,255,0.7)');
-    rect(c, 8, 17, 1, 2, '#3b3f52'); rect(c, 15, 17, 1, 2, '#3b3f52');
-  }), 0.8);
-  // manta (harbor): flying wing
-  ART.manta = finish(mkCanvas(32, 24, c => {
-    poly(c, [[0, 12], [10, 7], [16, 0], [23, 2], [21, 9], [31, 11], [31, 14], [21, 15], [23, 22], [16, 24], [10, 17]], '#28345a');
-    poly(c, [[2, 12], [10, 8], [16, 2], [21, 3], [19, 10], [12, 11]], '#3e4f84');
-    rect(c, 6, 10, 7, 4, '#1a0a2a'); rect(c, 7, 11, 4, 2, PAL.p); rect(c, 7, 11, 1, 1, '#fff');
-    rect(c, 16, 3, 4, 1, PAL.c); rect(c, 16, 20, 4, 1, PAL.c);
-    rect(c, 25, 11, 6, 3, PAL.P); rect(c, 13, 12, 10, 1, '#1a2240');
-  }));
-  // hover car (skyway)
-  ART.car = finish(mkCanvas(28, 12, c => {
-    poly(c, [[0, 7], [4, 4], [9, 3], [18, 2], [26, 4], [27, 8], [24, 10], [3, 10]], '#8a2bb0');
-    poly(c, [[7, 4], [10, 0], [18, 0], [20, 4]], '#2a4a8a'); rect(c, 11, 1, 6, 1, PAL.c);
-    rect(c, 0, 7, 3, 1, PAL.Y); rect(c, 25, 6, 2, 2, PAL.r);
-    rect(c, 3, 9, 21, 1, PAL.p); rect(c, 12, 5, 1, 4, '#4a1a6a');
-  }));
-  // pod turret: armored sphere
-  ART.pod = finish(mkCanvas(22, 22, c => {
-    ell(c, 11, 11, 9, 9, '#4a4f62'); ell(c, 11, 11, 7, 7, '#62687e');
-    rect(c, 2, 10, 18, 2, '#2a2d3a');
-    barrel(c, 0, 10, 8, 3, '#3b3f52');
-    ell(c, 11, 11, 3, 3, '#0b0c15'); rect(c, 10, 10, 2, 2, PAL.r);
-    rect(c, 10, 0, 2, 3, '#3b3f52'); rect(c, 10, 19, 2, 3, '#3b3f52'); rect(c, 10, 0, 2, 1, PAL.p); rect(c, 10, 21, 2, 1, PAL.p);
-  }));
-  // NEW interceptor: red arrowhead that swoops
-  ART.interceptor = finish(mkCanvas(32, 16, c => {
-    poly(c, [[0, 8], [12, 4], [30, 5], [31, 11], [12, 12]], '#7a2a32');
-    poly(c, [[2, 8], [12, 5], [29, 6], [29, 8]], '#b8424a');
-    poly(c, [[14, 4], [22, 0], [27, 0], [25, 5]], '#4a4f62'); poly(c, [[14, 12], [22, 16], [27, 16], [25, 11]], '#4a4f62');
-    poly(c, [[6, 7], [9, 3], [11, 3], [10, 7]], '#4a4f62');
-    rect(c, 10, 6, 5, 2, PAL.c); rect(c, 10, 6, 2, 1, '#fff');
-    rect(c, 24, 1, 2, 1, PAL.Y); rect(c, 24, 14, 2, 1, PAL.Y); vent(c, 26, 7, 4, 3, '#7a2a32');
-  }));
-  // NEW mine: spiked floating mine
-  ART.mine = finish(mkCanvas(19, 19, c => {
-    for (let k = 0; k < 8; k++) { const a = k * TAU / 8, x = 9 + Math.cos(a) * 8, y = 9 + Math.sin(a) * 8; rect(c, Math.round(x) - 1, Math.round(y) - 1, 2, 2, '#8e94a8'); }
-    ell(c, 9, 9, 6, 6, '#3b3f52'); ell(c, 9, 9, 5, 5, '#4a4f62');
-    rect(c, 4, 9, 11, 1, '#2a2d3a'); rect(c, 9, 4, 1, 11, '#2a2d3a');
-    rect(c, 8, 8, 3, 3, '#0b0c15');
-  }));
-  // NEW gnat: tiny swarm drone
-  ART.gnat = finish(mkCanvas(13, 9, c => {
-    poly(c, [[0, 4], [6, 0], [12, 1], [12, 7], [6, 8]], '#3e4f84');
-    rect(c, 2, 3, 3, 2, PAL.c); rect(c, 9, 0, 2, 1, PAL.p); rect(c, 9, 8, 2, 1, PAL.p); rect(c, 7, 4, 5, 1, '#1a2240');
-  }));
-  // NEW sniper: rail-gun drone
-  ART.sniper = finish(mkCanvas(34, 20, c => {
-    panel(c, 14, 4, 16, 12, '#565d74', { rivets: true });
-    poly(c, [[30, 5], [34, 2], [34, 18], [30, 15]], '#3b3f52');
-    rect(c, 0, 8, 16, 2, '#3b3f52'); rect(c, 0, 8, 16, 1, '#8e94a8'); rect(c, 2, 11, 12, 1, '#2a2d3a');
-    for (let x = 3; x < 14; x += 3) rect(c, x, 10, 1, 1, PAL.c);
-    rect(c, 17, 7, 6, 4, '#0b0c15'); rect(c, 18, 8, 4, 2, PAL.c); rect(c, 24, 7, 4, 6, '#2a2d3a');
-    rect(c, 18, 16, 3, 3, '#3b3f52'); rect(c, 24, 16, 3, 3, '#3b3f52');
-  }));
-  // NEW hover tank (body; turret drawn separately, it aims)
-  ART.tank = finish(mkCanvas(58, 30, c => {
-    poly(c, [[2, 14], [10, 9], [50, 9], [57, 15], [55, 24], [4, 24]], '#5a5a3a');
-    panel(c, 12, 11, 36, 8, '#6e6e48', { rivets: true });
-    hazard(c, 6, 19, 46, 3);
-    rect(c, 4, 24, 50, 4, '#2a2d3a'); for (let x = 6; x < 52; x += 7) rect(c, x, 25, 4, 2, '#3fe8ff');
-    vent(c, 48, 12, 6, 7, '#5a5a3a'); rect(c, 3, 15, 4, 2, PAL.Y);
-  }));
+  ART.wturretF = tintOf(ART.wturret, '#ffffff');
+  ART.wturretUp = mkCanvas(28, 18, c => { c.translate(0, 18); c.scale(1, -1); c.drawImage(ART.wturret, 0, 0); });
+  ART.wturretUpF = tintOf(ART.wturretUp, '#ffffff');
+  ART.gatling = mkCanvas(26, 11, c => {
+    panel(c, 14, 0, 12, 11, '#565d74'); rect(c, 16, 3, 8, 1, '#3b3f52'); rect(c, 16, 7, 8, 1, '#3b3f52');
+    for (const yy of [1, 4, 7]) { rect(c, 2, yy, 13, 2, '#8e94a8'); rect(c, 2, yy, 13, 1, '#c4c9d8'); }
+    rect(c, 0, 0, 3, 11, '#2a2d3a');
+  });
+  ART.nullBase = mkCanvas(1, 1);
+  ART.waspWing = mkCanvas(12, 11, c => { poly(c, [[2, 10], [0, 2], [5, 0], [11, 9]], 'rgba(255,170,60,0.55)'); poly(c, [[3, 8], [2, 3], [5, 2], [9, 8]], 'rgba(255,220,130,0.55)'); rect(c, 3, 4, 5, 1, 'rgba(255,240,190,0.9)'); });
+  // ARMOURED HOVER BARGE
+  ART.tank = R(68, 38, c => {
+    rect(c, 0, 6, 4, 7, '#3b3f52');
+    ell(c, 11, 5, 6, 2, '#9098a8'); rect(c, 11, 6, 1, 5, '#6a7088'); ell(c, 20, 7, 3, 1.5, '#9098a8'); rect(c, 20, 8, 1, 3, '#6a7088');
+    poly(c, [[2, 11], [52, 11], [66, 19], [66, 31], [2, 31]], '#5e6a3a');
+    rect(c, 2, 11, 50, 2, '#7e8e4e');
+    panel(c, 6, 14, 14, 9, '#6a7842', { rivets: true }); panel(c, 22, 14, 14, 9, '#6a7842', { rivets: true }); panel(c, 38, 14, 12, 9, '#6a7842');
+    poly(c, [[53, 13], [62, 19], [54, 19]], '#1a2430'); rect(c, 55, 17, 4, 1, CY);
+    hazard(c, 4, 25, 58, 3); rect(c, 63, 21, 2, 2, PAL.Y); vent(c, 56, 22, 6, 6, '#5e6a3a');
+    panel(c, 32, 7, 14, 4, '#5a6638');
+    for (const x of [6, 22, 38, 52]) { rect(c, x, 31, 10, 5, '#2a2d3a'); rect(c, x + 1, 35, 8, 1, CY); }
+  }, 0.9);
+  // NAVAL GUNBOAT / ASSAULT BOAT
+  ART.boat = R(82, 34, c => {
+    c.translate(0, 6);
+    rect(c, 35, -6, 1, 8, '#8e94a8'); rect(c, 31, -4, 9, 1, '#8e94a8'); rect(c, 35, -6, 1, 1, PAL.r); ell(c, 44, 1, 3, 1.5, '#9098a8');
+    panel(c, 28, 0, 15, 7, '#62687e'); winRow(c, 30, 2, 3, 4, CY);
+    panel(c, 20, 6, 30, 9, '#5a6278', { rivets: true }); winRow(c, 22, 9, 7, 4, CY);
+    panel(c, 6, 8, 11, 7, '#3b3f52'); for (let k = 0; k < 3; k++) { rect(c, 8 + k * 3, 9, 2, 4, '#e8e8f0'); rect(c, 8 + k * 3, 9, 2, 1, PAL.r); }
+    poly(c, [[0, 15], [74, 15], [81, 13], [74, 27], [6, 27]], '#4a5064');
+    poly(c, [[4, 23], [77, 23], [74, 27], [6, 27]], '#8a2028');
+    rect(c, 0, 15, 76, 1, '#8e94a8'); hazard(c, 52, 17, 18, 2); rect(c, 10, 19, 40, 1, '#3e4356');
+  });
+  // HEAVY BATTLE CRUISER (twin long cannons, purple coils)
+  ART.heavy = R(120, 62, c => {
+    panel(c, 0, 10, 22, 16, '#3b3f52', { lines: 4 }); panel(c, 0, 36, 22, 16, '#3b3f52', { lines: 4 });
+    rect(c, 2, 12, 2, 12, PU); rect(c, 2, 38, 2, 12, PU);
+    poly(c, [[14, 14], [70, 10], [88, 18], [88, 44], [70, 52], [14, 48]], '#4a5066');
+    panel(c, 24, 15, 22, 14, '#5a6278', { rivets: true }); panel(c, 24, 33, 22, 14, '#5a6278', { rivets: true });
+    panel(c, 48, 13, 22, 16, '#545b72', { lines: 5 }); panel(c, 48, 33, 22, 16, '#545b72', { lines: 5 });
+    hazard(c, 26, 26, 18, 2); hazard(c, 50, 26, 18, 2); hazard(c, 26, 44, 18, 2);
+    pipe(c, 26, 30, 44, 3, PUd); for (let k = 0; k < 7; k++) rect(c, 28 + k * 6, 29, 3, 5, PU);
+    panel(c, 40, 3, 18, 10, '#5a6278'); winRow(c, 43, 6, 4, 4, CY); ell(c, 46, 2, 4, 1.5, '#9098a8'); rect(c, 54, 0, 1, 4, '#8e94a8');
+    panel(c, 70, 15, 18, 13, '#565d74', { rivets: true }); panel(c, 70, 34, 18, 13, '#565d74', { rivets: true });
+    for (const cy of [19, 38]) { rect(c, 86, cy, 30, 5, '#3b3f52'); rect(c, 86, cy, 30, 1, '#8e94a8'); rect(c, 92, cy - 1, 3, 7, '#2a2d3a'); rect(c, 104, cy - 1, 3, 7, '#2a2d3a'); rect(c, 114, cy - 1, 6, 7, '#4a4f62'); rect(c, 118, cy + 1, 2, 3, PU); }
+  });
+  // MEGA CARRIER / SUPER-DREADNOUGHT (missile rack, many turrets)
+  ART.frigate = R(150, 78, c => {
+    c.translate(0, 12);
+    panel(c, 86, -8, 18, 24, '#5a6278', { rivets: true }); winRow(c, 89, -4, 4, 4, CY); winRow(c, 89, 2, 4, 4, CY); rect(c, 95, -12, 1, 5, '#8e94a8'); rect(c, 95, -12, 1, 1, PAL.r); rect(c, 100, -10, 1, 3, '#8e94a8');
+    panel(c, 44, 4, 36, 12, '#3b3f52');
+    for (let k = 0; k < 5; k++) { const x = 48 + k * 6; rect(c, x, -6, 4, 11, '#e8e8f0'); rect(c, x, -6, 1, 11, '#ffffff'); rect(c, x, -9, 4, 4, '#d02a2a'); rect(c, x + 1, -10, 2, 1, '#d02a2a'); }
+    poly(c, [[4, 18], [100, 14], [149, 34], [100, 54], [4, 50]], '#4a5066');
+    poly(c, [[4, 18], [100, 14], [149, 34], [60, 30]], '#5a6278');
+    panel(c, 0, 22, 16, 24, '#3b3f52', { lines: 4 }); panel(c, 18, 46, 32, 10, '#3b3f52');
+    pipe(c, 22, 34, 80, 4, PUd); for (let k = 0; k < 12; k++) rect(c, 24 + k * 6, 33, 3, 6, PU);
+    hazard(c, 24, 42, 64, 3); hazard(c, 104, 40, 24, 3);
+    panel(c, 20, 20, 24, 12, '#565d74', { rivets: true }); panel(c, 104, 22, 22, 10, '#565d74', { rivets: true });
+    winRow(c, 50, 24, 8, 5, '#ffd23a'); vent(c, 2, 26, 12, 16, '#3b3f52');
+  });
+  for (const k of ['dart', 'scout', 'drone', 'bee', 'manta', 'boat', 'car', 'heavy', 'pod', 'interceptor', 'mine', 'gnat', 'sniper', 'tank', 'frigate', 'saucer']) ART[k + 'F'] = tintOf(ART[k], '#ffffff');
+
   // big aiming turret parts
   ART.turretBase = finish(mkCanvas(16, 10, c => { ell(c, 8, 7, 7, 5, '#4a4f62'); rect(c, 1, 7, 14, 3, '#3b3f52'); rect(c, 6, 3, 4, 2, PAL.r); }));
   ART.turretBarrel = mkCanvas(18, 6, c => barrel(c, 0, 1, 16, 3, '#565d74'));
   ART.turretBase2 = finish(mkCanvas(22, 13, c => { ell(c, 11, 9, 10, 6, '#565d74'); rect(c, 1, 9, 20, 4, '#3b3f52'); vent(c, 13, 6, 5, 3); rect(c, 6, 6, 4, 2, PAL.p); }));
   ART.turretBarrel2 = mkCanvas(26, 9, c => { barrel(c, 0, 1, 24, 3, '#62687e'); barrel(c, 0, 5, 24, 3, '#62687e'); });
-  // gunboat (harbor)
-  ART.boat = finish(mkCanvas(60, 24, c => {
-    poly(c, [[0, 12], [7, 22], [52, 22], [59, 12]], '#3b3f52');
-    rect(c, 2, 12, 56, 2, '#8e94a8'); hazard(c, 10, 17, 40, 2);
-    panel(c, 16, 5, 22, 8, '#62687e', { rivets: true });
-    winRow(c, 18, 7, 5, 4, PAL.c);
-    panel(c, 34, 1, 10, 5, '#565d74');
-    rect(c, 24, 0, 1, 5, '#8e94a8'); rect(c, 24, 0, 1, 1, PAL.r);
-    barrel(c, 2, 8, 14, 2, '#4a4f62'); panel(c, 44, 7, 10, 6, '#4a4f62');
-    for (let x = 46; x < 53; x += 3) rect(c, x, 8, 2, 4, '#e8e8f0');
-  }));
-  // heavy gunship (mid boss) - layered armor, twin cannons, vents
-  ART.heavy = finish(mkCanvas(92, 56, c => {
-    poly(c, [[8, 26], [22, 13], [66, 10], [90, 18], [90, 38], [66, 46], [22, 43]], '#565d74');
-    panel(c, 26, 14, 34, 13, '#6e7590', { rivets: true }); panel(c, 26, 29, 34, 13, '#5c6378', { rivets: true });
-    panel(c, 60, 16, 22, 24, '#474c60', { lines: 4 });
-    poly(c, [[12, 22], [26, 16], [26, 40], [12, 34]], '#62687e');
-    rect(c, 13, 24, 13, 8, '#0b0c15'); rect(c, 14, 25, 10, 5, PAL.p); rect(c, 15, 25, 4, 1, '#ffd0f4');
-    barrel(c, 0, 15, 26, 3, '#3b3f52'); barrel(c, 0, 38, 26, 3, '#3b3f52');
-    panel(c, 30, 3, 24, 8, '#4a4f62'); panel(c, 30, 45, 24, 8, '#4a4f62');
-    hazard(c, 33, 5, 18, 2); hazard(c, 33, 49, 18, 2);
-    rect(c, 28, 28, 30, 1, PAL.p); winRow(c, 30, 18, 6, 5, '#ffd23a');
-    vent(c, 64, 20, 6, 16); vent(c, 72, 20, 6, 16);
-    rect(c, 84, 20, 6, 6, PAL.P); rect(c, 84, 31, 6, 6, PAL.P);
-  }));
-  // NEW frigate: escort ship mid-boss with two aiming turrets + missile racks
-  ART.frigate = finish(mkCanvas(116, 50, c => {
-    poly(c, [[2, 26], [16, 16], [100, 14], [114, 22], [114, 36], [100, 42], [16, 40]], '#4a5066');
-    panel(c, 20, 18, 76, 10, '#62687e', { rivets: true }); panel(c, 20, 29, 76, 10, '#4a4f62', { lines: 8 });
-    panel(c, 44, 4, 28, 14, '#565d74', { rivets: true }); winRow(c, 48, 8, 5, 4, PAL.c);
-    rect(c, 58, 0, 1, 5, '#8e94a8'); rect(c, 58, 0, 1, 1, PAL.r);
-    poly(c, [[2, 26], [16, 20], [16, 34]], '#62687e'); rect(c, 4, 25, 8, 3, PAL.p);
-    for (let k = 0; k < 4; k++) { rect(c, 76 + k * 5, 9, 4, 6, '#2a2d3a'); rect(c, 77 + k * 5, 10, 2, 4, '#e8e8f0'); rect(c, 77 + k * 5, 10, 2, 1, PAL.r); }
-    hazard(c, 22, 40, 70, 2);
-    rect(c, 20, 28, 76, 1, '#a040ff'); vent(c, 100, 22, 10, 12);
-  }));
-  for (const k of ['dart', 'scout', 'drone', 'bee', 'manta', 'boat', 'car', 'heavy', 'pod', 'interceptor', 'mine', 'gnat', 'sniper', 'tank', 'frigate']) ART[k + 'F'] = tintOf(ART[k], '#ffffff');
-
   // ---------------- player projectiles ----------------
   ART.fireball = mkCanvas(14, 5, c => { // orange flaming shot (spread)
     rect(c, 0, 2, 4, 1, '#a83a10'); rect(c, 3, 1, 5, 3, PAL.o); rect(c, 7, 1, 5, 3, PAL.O); rect(c, 9, 0, 4, 5, PAL.O); rect(c, 10, 1, 3, 3, PAL.Y);
