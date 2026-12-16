@@ -1,6 +1,6 @@
 'use strict';
 // ============ bosses ============
-function every(b, k, iv, dt) { b.tm[k] = (b.tm[k] === undefined ? 0 : b.tm[k]) - dt; if (b.tm[k] <= 0) { b.tm[k] += iv / D().fire; return true; } return false; }
+function every(b, k, iv, dt) { b.tm[k] = (b.tm[k] === undefined ? 0 : b.tm[k]) - dt; if (b.tm[k] <= 0) { b.tm[k] += iv / FR(); return true; } return false; }
 
 class Boss {
   constructor(o) {
@@ -75,7 +75,7 @@ class Boss {
     if (this.move) this.move(dt); else this.defaultMove(dt);
     // turrets keep a steady stream of aimed shots
     for (const t of this.turrets) {
-      if ((t.cd -= dt) <= 0) { t.cd = t.iv * (this.rage ? 0.65 : 1) / D().fire; if (!P.dead) this.tfire(t); }
+      if ((t.cd -= dt) <= 0) { t.cd = t.iv * (this.rage ? 0.65 : 1) / FR(); if (!P.dead) this.tfire(t); }
     }
     const pats = this.rage ? this.pats2 : this.pats;
     const p = pats[this.pi % pats.length];

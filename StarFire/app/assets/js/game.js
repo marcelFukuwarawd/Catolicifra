@@ -24,6 +24,18 @@ let G = null, P = null;
 const E = [], PB = [], EB = [], IT = [], FX = [], PT = [], TXT = [];
 
 function D() { return DIFF[Opt.diff]; }
+// ---- progressive difficulty: every stage starts calm and builds up until the boss; later stages start and end higher ----
+const RAMP = { fire0: [0.35, 0.45, 0.55, 0.62, 0.7], fire1: [0.8, 0.9, 1.0, 1.1, 1.2], dens0: [0.45, 0.55, 0.65, 0.72, 0.8], dens1: [0.75, 0.85, 0.95, 1, 1], spd0: [0.8, 0.84, 0.88, 0.92, 0.95], spd1: [0.95, 1, 1.03, 1.07, 1.1], shoot0: [0.45, 0.55, 0.65, 0.75, 0.85],
+  cap0: [10, 16, 22, 28, 34], cap1: [32, 42, 52, 62, 72], capBoss: [55, 65, 75, 85, 100] }; // max enemy bullets on screen
+function stageProg() { if (!G) return 1; if (G.phase === 'boss' || G.phase === 'clear' || G.phase === 'warp') return 1; return clamp(G.t / 86, 0, 1); }
+function rampv(k) { const st = G ? Math.min(G.stage, 4) : 0, p = stageProg(); return lerp(RAMP[k + '0'][st], RAMP[k + '1'][st], p); }
+function bulletCap() {
+  const st = G ? Math.min(G.stage, 4) : 0;
+  const c = G && G.phase === 'boss' ? RAMP.capBoss[st] : lerp(RAMP.cap0[st], RAMP.cap1[st], stageProg());
+  return Math.round(c * [0.75, 1, 1.15][Opt.diff]);
+}
+function FR() { return D().fire * rampv('fire'); } // enemy fire-rate multiplier
+
 
 function newRun(stage, carry) {
   G = {
@@ -167,18 +179,25 @@ function spawn(type, x, y, o) {
   o = o || {};
   const d = ETYPE[type];
   const hp = Math.ceil(d.hp * D().hp * (1 + G.stage * 0.18));
-  const e = Object.assign({ type, x, y, vx: 0, vy: 0, hp, maxhp: hp, r: d.r, hw: d.hw, hh: d.hh, val: d.val, spv: d.sp, t: 0, flash: 0, fireT: rnd(0.6, 1.6) / D().fire, y0: y, spr: ART[type], sprF: ART[type + 'F'], seed: Math.random() * 3 }, o);
+  const e = Object.assign({ type, x, y, vx: 0, vy: 0, hp, maxhp: hp, r: d.r, hw: d.hw, hh: d.hh, val: d.val, spv: d.sp, t: 0, flash: 0, fireT: rnd(0.6, 1.6) / FR(), y0: y, spr: ART[type], sprF: ART[type + 'F'], seed: Math.random() * 3 }, o);
   E.push(e); return e;
 }
 function aimAt(x, y) { return angTo(x, y, P.x + 6, P.y); }
 function ebullet(x, y, a, sp, spr, o) {
   sp *= D().bs;
+  if (EB.length >= bulletCap()) return null; // keep the screen readable: no bullet hell from the start
+  sp *= rampv('spd');
   const b = Object.assign({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, spr: spr || ART.ebPink, r: 3, t: 0 }, o || {});
   EB.push(b); return b;
 }
-function fan(x, y, n, spread, sp, a, spr) { for (let i = 0; i < n; i++) ebullet(x, y, a + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0), sp, spr); }
-function ring(x, y, n, sp, off, spr) { for (let i = 0; i < n; i++) ebullet(x, y, off + i / n * TAU, sp, spr); }
-function canFire(e) { return e.x < W - 8 && e.x > 30 && !P.dead; }
+function dens(n) { return n >= 3 ? Math.max(2, Math.round(n * rampv('dens'))) : n; }
+function fan(x, y, n, spread, sp, a, spr) { n = dens(n); for (let i = 0; i < n; i++) ebullet(x, y, a + (n > 1 ? (i / (n - 1) - 0.5) * spread : 0), sp, spr); }
+function ring(x, y, n, sp, off, spr) { n = dens(n); for (let i = 0; i < n; i++) ebullet(x, y, off + i / n * TAU, sp, spr); }
+const FRY = new Set(['scout', 'gnat', 'bee', 'car', 'interceptor', 'dart', 'manta']);
+function canFire(e) {
+  if (e.shooter === undefined) e.shooter = !FRY.has(e.type) || e.carrier || Math.random() < lerp(RAMP.shoot0[Math.min(G.stage, 4)], 1, stageProg());
+  return e.shooter && e.x < W - 8 && e.x > 30 && !P.dead;
+}
 
 function updateEnemy(e, dt) {
   e.t += dt; e.flash -= dt;
@@ -190,11 +209,11 @@ function updateEnemy(e, dt) {
       break;
     case 'dart':
       e.vx = -85; e.y = e.y0 + Math.sin(e.t * 2.2) * 28;
-      if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = rnd(1.4, 2.2) / D().fire; ebullet(e.x - 14, e.y, aimAt(e.x, e.y), 120, ART.ebPink); if (st >= 3) ebullet(e.x - 14, e.y, aimAt(e.x, e.y), 90, ART.ebPink); }
+      if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = rnd(1.4, 2.2) / FR(); ebullet(e.x - 14, e.y, aimAt(e.x, e.y), 120, ART.ebPink); if (st >= 3) ebullet(e.x - 14, e.y, aimAt(e.x, e.y), 90, ART.ebPink); }
       break;
     case 'drone':
       if (e.t < 1.2) { e.x = lerp(e.x, e.tx, dt * 3); e.vx = 0; }
-      else if (e.t < 5) { e.vx = 0; e.y += Math.sin(e.t * 3) * 0.4; if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 1.2 / D().fire; const [gx, gy] = sp(e, 32, 10); fan(gx, gy, 3 + (st >= 3 ? 2 : 0), 0.5, 105, aimAt(gx, gy), ART.ebYellow); muzzleFx(gx, gy); Sfx.ebullet(); } }
+      else if (e.t < 5) { e.vx = 0; e.y += Math.sin(e.t * 3) * 0.4; if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 1.2 / FR(); const [gx, gy] = sp(e, 32, 10); fan(gx, gy, 3 + (st >= 3 ? 2 : 0), 0.5, 105, aimAt(gx, gy), ART.ebYellow); muzzleFx(gx, gy); Sfx.ebullet(); } }
       else { e.vx -= 120 * dt; e.vy = (e.y < H / 2 ? -30 : 30); }
       break;
     case 'bee': {
@@ -216,27 +235,27 @@ function updateEnemy(e, dt) {
       break;
     case 'pod':
       e.vx = e.t < 1.6 ? -70 : -22; e.y = e.y0 + Math.sin(e.t * 1.5) * 10;
-      if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 2.2 / D().fire; ring(e.x, e.y, 8 + st, 70, e.t, ART.ebPink); Sfx.ebullet(); }
+      if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 2.2 / FR(); ring(e.x, e.y, 8 + st, 70, e.t, ART.ebPink); Sfx.ebullet(); }
       break;
     case 'boat':
       e.vx = -32; e.y = e.y0 + Math.sin(e.t * 2) * 1.5;
       aimMount(e, 0, dt, 2, [Math.PI * 0.95, Math.PI * 1.7]);
-      if ((e.tt = (e.tt || 1) - dt) <= 0 && canFire(e)) { e.tt = 1.4 / D().fire; fireMount(e, 0, 16, { n: 2, spread: 0.12, spd: 145 }); Sfx.ebullet(); }
+      if ((e.tt = (e.tt || 1) - dt) <= 0 && canFire(e)) { e.tt = 1.4 / FR(); fireMount(e, 0, 16, { n: 2, spread: 0.12, spd: 145 }); Sfx.ebullet(); }
       if ((e.fireT -= dt) <= 0 && canFire(e)) {
-        e.fireT = 2.2 / D().fire;
+        e.fireT = 2.2 / FR();
         for (let k = 0; k < 3; k++) { const [mx, my] = sp(e, 9 + k * 3, 14); ebullet(mx, my, -Math.PI / 2 + (P.x < e.x ? -0.4 : 0.4), 80, ART.emissile, { homing: 1.6, life: 4, r: 3, rot: true }); }
         Sfx.missile();
       }
       break;
     case 'saucer':
       e.vx = e.t < 1.2 ? -90 : -45; e.y = e.y0 + Math.sin(e.t * 2.4) * 28;
-      if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 2 / D().fire; ring(e.x, e.y + 6, 6 + st, 75, e.t, ART.ebCyan); Sfx.ebullet(); }
+      if ((e.fireT -= dt) <= 0 && canFire(e)) { e.fireT = 2 / FR(); ring(e.x, e.y + 6, 6 + st, 75, e.t, ART.ebCyan); Sfx.ebullet(); }
       break;
     case 'wturret': {
       e.vx = -34;
       aimMount(e, 0, dt, 2.4, e.up ? [Math.PI * 0.95, Math.PI * 1.55] : [Math.PI * 0.45, Math.PI * 1.05]);
       if ((e.fireT -= dt) <= 0 && canFire(e)) {
-        e.fireT = 2.2 / D().fire;
+        e.fireT = 2.2 / FR();
         for (let k = 0; k < 6; k++) later(k * 0.07, () => { if (E.includes(e)) fireMount(e, 0, 24, { spd: 170, spr: ART.ebOrange }); });
         Sfx.ebullet();
       }
@@ -248,9 +267,9 @@ function updateEnemy(e, dt) {
       if (e.t < 2) e.x = lerp(e.x, W - 90, dt * 2);
       else if (e.t < 17) {
         e.y = H / 2 + Math.sin((e.t - 2) * 0.9) * 52;
-        if ((e.tt = (e.tt || 1.2) - dt) <= 0 && canFire(e)) { e.tt = 0.75 / D().fire; fireMount(e, 0, 22, { spd: 150 }); fireMount(e, 1, 22, { spd: 150 }); }
+        if ((e.tt = (e.tt || 1.2) - dt) <= 0 && canFire(e)) { e.tt = 0.75 / FR(); fireMount(e, 0, 22, { spd: 150 }); fireMount(e, 1, 22, { spd: 150 }); }
         if ((e.fireT -= dt) <= 0 && canFire(e)) {
-          e.fireT = 1.2 / D().fire; e.pat = (e.pat || 0) + 1;
+          e.fireT = 1.2 / FR(); e.pat = (e.pat || 0) + 1;
           if (e.pat % 3 === 0) { const [x, y] = sp(e, 40, 31); ring(x, y, 14 + st * 2, 85, e.t, ART.ebPink); }
           else if (e.pat % 3 === 1) for (const cy of [21, 40]) { const [x, y] = sp(e, 120, cy); fan(x, y, 3, 0.4, 130, aimAt(x, y), ART.ebViolet); muzzleFx(x, y); }
           else for (let i = 0; i < 6; i++) later(i * 0.08, () => { if (!E.includes(e)) return; const [x, y] = sp(e, 120, i % 2 ? 40 : 21); ebullet(x, y, Math.PI, 180, ART.ebFlame, { r: 3 }); muzzleFx(x, y); });
@@ -265,12 +284,12 @@ function updateEnemy(e, dt) {
       if (e.t < 2.2) e.x = lerp(e.x, W - 84, dt * 2);
       else if (e.t < 19) {
         e.y = H / 2 + Math.sin((e.t - 2) * 0.7) * 40;
-        if ((e.tt = (e.tt || 1) - dt) <= 0 && canFire(e)) { e.tt = 0.9 / D().fire; for (let i = 0; i < 3; i++) fireMount(e, i, 22, { n: 2, spread: 0.12, spd: 150 }); }
+        if ((e.tt = (e.tt || 1) - dt) <= 0 && canFire(e)) { e.tt = 0.9 / FR(); for (let i = 0; i < 3; i++) fireMount(e, i, 22, { n: 2, spread: 0.12, spd: 150 }); }
         if ((e.mt = (e.mt || 2) - dt) <= 0 && canFire(e)) {
-          e.mt = 2.8 / D().fire; Sfx.missile();
+          e.mt = 2.8 / FR(); Sfx.missile();
           for (let k = 0; k < 5; k++) later(k * 0.14, () => { if (!E.includes(e)) return; const [x, y] = sp(e, 50 + k * 6, 3); ebullet(x, y, -Math.PI / 2 - 0.3, 90, ART.emissile, { homing: 1.8, life: 4.5, r: 3, rot: true }); });
         }
-        if ((e.fireT -= dt) <= 0 && canFire(e)) { const [x, y] = sp(e, 149, 46); e.fireT = 1.7 / D().fire; fan(x, y, 7, 0.9, 115, Math.PI + Math.sin(e.t) * 0.3, ART.ebPink); Sfx.ebullet(); }
+        if ((e.fireT -= dt) <= 0 && canFire(e)) { const [x, y] = sp(e, 149, 46); e.fireT = 1.7 / FR(); fan(x, y, 7, 0.9, 115, Math.PI + Math.sin(e.t) * 0.3, ART.ebPink); Sfx.ebullet(); }
       } else { e.vx -= 50 * dt; }
       break;
     }
@@ -310,7 +329,7 @@ function updateEnemy(e, dt) {
       e.vx = -26; e.y = e.y0 + Math.sin(e.t * 2.4) * 1.5;
       aimMount(e, 0, dt, 2, [Math.PI * 0.95, Math.PI * 1.75]);
       if ((e.fireT -= dt) <= 0 && canFire(e)) {
-        e.fireT = 1.8 / D().fire;
+        e.fireT = 1.8 / FR();
         for (let k = 0; k < 3; k++) later(k * 0.12, () => { if (E.includes(e)) fireMount(e, 0, 16, { spd: 140 }); });
         Sfx.ebullet();
       }
@@ -425,12 +444,14 @@ function updatePlayer(dt) {
     if (input.keys.ArrowRight || input.keys.KeyD) mx += ks;
     if (input.keys.ArrowUp || input.keys.KeyW) my -= ks;
     if (input.keys.ArrowDown || input.keys.KeyS) my += ks;
+    if (input.ax || input.ay) { mx += input.ax * ks * 1.15; my += input.ay * ks * 1.15; } // analog stick
+    else { if (input.keys.PadLeft) mx -= ks; if (input.keys.PadRight) mx += ks; if (input.keys.PadUp) my -= ks; if (input.keys.PadDown) my += ks; }
     p.x = clamp(p.x + mx, 28, W - 30); p.y = clamp(p.y + my, 34, H - 28);
   }
   p.hist.unshift([p.x, p.y]); if (p.hist.length > 40) p.hist.pop();
   // weapon swap / special
-  if (input.bpress.swap || kpress('KeyX', 'KeyQ')) { p.wpn = (p.wpn + 1) % 3; Sfx.swap(); floatText(p.x, p.y - 18, WPN[p.wpn].name, WPN[p.wpn].col); }
-  if (input.bpress.sp || kpress('KeyC', 'Space', 'KeyE')) useSpecial();
+  if (input.bpress.swap || kpress('KeyX', 'KeyQ', 'PadA', 'PadX', 'PadR')) { p.wpn = (p.wpn + 1) % 3; Sfx.swap(); floatText(p.x, p.y - 18, WPN[p.wpn].name, WPN[p.wpn].col); }
+  if (input.bpress.sp || kpress('KeyC', 'Space', 'KeyE', 'PadB', 'PadY', 'PadL')) useSpecial();
   // main fire (auto)
   p.cd -= dt;
   if (p.cd <= 0 && p.enterT <= 0 && G.phase !== 'warp') firePlayer();
@@ -697,7 +718,7 @@ function updateGame(dt) {
   } else if (G.phase === 'clear') {
     const ci = G.clearInfo, t = G.phaseT - 1.6;
     if (t > 0) {
-      const skip = t > 0.3 && (input.taps.length || kpress('Enter', 'Space', 'KeyZ'));
+      const skip = t > 0.3 && (input.taps.length || kpress('Enter', 'Space', 'KeyZ', 'PadA', 'PadStart'));
       if (skip) { if (ci.prog < 1) ci.prog = 1; else startWarp(); }
       ci.prog = Math.max(ci.prog, clamp(t / 2.2, 0, 1));
       if (ci.prog < 1 && (G.tick = (G.tick || 0) - dt) <= 0) { G.tick = 0.06; Sfx.tick(); }

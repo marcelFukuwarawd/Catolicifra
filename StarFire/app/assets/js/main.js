@@ -24,11 +24,11 @@ const Menu = {
   handle(m) {
     const n = m.items.length;
     const ok = i => !(m.items[i].disabled && m.items[i].disabled());
-    if (kpress('ArrowUp', 'KeyW')) { do m.sel = (m.sel + n - 1) % n; while (!ok(m.sel)); Sfx.move(); }
-    if (kpress('ArrowDown', 'KeyS')) { do m.sel = (m.sel + 1) % n; while (!ok(m.sel)); Sfx.move(); }
+    if (kpress('ArrowUp', 'KeyW', 'PadUp')) { do m.sel = (m.sel + n - 1) % n; while (!ok(m.sel)); Sfx.move(); }
+    if (kpress('ArrowDown', 'KeyS', 'PadDown')) { do m.sel = (m.sel + 1) % n; while (!ok(m.sel)); Sfx.move(); }
     const it = m.items[m.sel];
-    if (it.adjust) { if (kpress('ArrowLeft', 'KeyA')) { it.adjust(-1); Sfx.move(); } if (kpress('ArrowRight', 'KeyD')) { it.adjust(1); Sfx.move(); } }
-    if (kpress('Enter', 'Space', 'KeyZ')) { if (ok(m.sel)) { Sfx.select(); (it.fn || (() => it.adjust && it.adjust(1)))(); return; } }
+    if (it.adjust) { if (kpress('ArrowLeft', 'KeyA', 'PadLeft')) { it.adjust(-1); Sfx.move(); } if (kpress('ArrowRight', 'KeyD', 'PadRight')) { it.adjust(1); Sfx.move(); } }
+    if (kpress('Enter', 'Space', 'KeyZ', 'PadA', 'PadStart')) { if (ok(m.sel)) { Sfx.select(); (it.fn || (() => it.adjust && it.adjust(1)))(); return; } }
     if (!m.rects) return;
     for (const tp of input.taps) for (const r of m.rects) {
       if (tp.x >= r.x - 10 && tp.x <= r.x + r.w + 10 && tp.y >= r.y - 2 && tp.y <= r.y + r.h + 2) {
@@ -65,6 +65,7 @@ const App = {
         { label: () => row('DIFFICULTY', DIFF[Opt.diff].name), adjust: d => { Opt.diff = (Opt.diff + d + 3) % 3; saveOpts(); } },
         { label: () => row('VIBRATION', Opt.vibe ? 'ON' : 'OFF'), adjust: d => { Opt.vibe = !Opt.vibe; saveOpts(); vibrate(40); } },
         { label: () => row('TOUCH SPEED', Opt.sens + 1), adjust: d => { Opt.sens = clamp(Opt.sens + d, 0, 3); saveOpts(); } },
+        { label: () => row('CONTROLLER', pad.name ? 'ON' : 'PAIR'), fn: () => this.openBluetooth() },
         { label: 'BACK', fn: () => { this.state = 'title'; } },
       ]
     };
@@ -82,7 +83,7 @@ const App = {
         { label: 'MAIN MENU', fn: () => this.toTitle() },
       ]
     };
-    this.optMenu.items[5].fn = () => { this.state = this.prev === 'game' ? 'game' : 'title'; this.prev = 'title'; };
+    this.optMenu.items[this.optMenu.items.length - 1].fn = () => { this.state = this.prev === 'game' ? 'game' : 'title'; this.prev = 'title'; };
     Sfx.playSong('menu');
   },
   // fade to black, run fn while the screen is black (hides loading hitches), fade back in
@@ -104,6 +105,11 @@ const App = {
     if (!s) { this.startNew(); return; }
     this.transition(() => { newRun(s.stage, { score: s.score, pow: s.pow, wpn: s.wpn }); this.state = 'game'; }, 'STAGE ' + String(s.stage + 1).padStart(2, '0'));
   },
+  openBluetooth() { // opens Android's Bluetooth settings so the player can pair a gamepad
+    if (pad.name) { this.msg = { s: 'CONTROLE: ' + pad.name.toUpperCase().slice(0, 18), t: 2 }; return; }
+    if (window.Android && Android.openBluetooth) Android.openBluetooth();
+    else this.msg = { s: 'CONECTE O CONTROLE NO BLUETOOTH', t: 2.5 };
+  },
   exit() {
     updateHigh();
     if (window.Android && Android.exit) Android.exit();
@@ -122,15 +128,15 @@ const App = {
     } else if (this.state === 'options') {
       this.scroll += dt * 30;
       Menu.handle(this.optMenu);
-      if (kpress('Escape', 'Backspace')) this.optMenu.items[5].fn();
+      if (kpress('Escape', 'Backspace', 'PadB')) this.optMenu.items[this.optMenu.items.length - 1].fn();
     } else if (this.state === 'game') {
-      if (input.bpress.pause || kpress('Escape', 'KeyP')) { G.paused = !G.paused; this.pauseMenu.sel = 0; Sfx.select(); }
+      if (input.bpress.pause || kpress('Escape', 'KeyP', 'PadStart', 'PadSelect') || (G.paused && kpress('PadB'))) { G.paused = !G.paused; this.pauseMenu.sel = 0; Sfx.select(); }
       else if (G.paused) Menu.handle(this.pauseMenu);
       else if (G.phase === 'gameover') { if (G.phaseT > 1) Menu.handle(this.overMenu); }
       updateGame(dt);
     } else if (this.state === 'ending') {
       this.endT += dt; this.scroll += dt * 25;
-      if (this.endT > 14 && (input.taps.length || kpress('Enter', 'Space'))) this.toTitle();
+      if (this.endT > 14 && (input.taps.length || kpress('Enter', 'Space', 'PadA', 'PadStart'))) this.toTitle();
     }
   },
   draw(dt) {
@@ -220,7 +226,7 @@ const App = {
 // ---- Android hooks ----
 window.onAndroidBack = function () {
   if (App.state === 'game') { if (G.phase !== 'gameover') G.paused = !G.paused; }
-  else if (App.state === 'options') App.optMenu.items[5].fn();
+  else if (App.state === 'options') App.optMenu.items[App.optMenu.items.length - 1].fn();
   else if (App.state === 'ending') App.toTitle();
 };
 window.onAndroidPause = function () { if (App.state === 'game' && G && G.phase !== 'gameover') G.paused = true; Sfx.suspend(); };
@@ -237,7 +243,7 @@ function frame(now) {
   acc += dt;
   let steps = 0;
   while (acc >= STEP && steps < 4) {
-    App.update(STEP); endFrameInput();
+    updatePad(); App.update(STEP); endFrameInput();
     acc -= STEP; steps++;
   }
   if (steps === 4) acc = 0;

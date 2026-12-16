@@ -57,6 +57,7 @@ const input = {
   taps: [],                    // menu taps {x,y}
   pid2btn: {},
   anyTouch: false,
+  ax: 0, ay: 0,                // analog stick (-1..1)
 };
 function toInternal(cx, cy) {
   const dpr = window.devicePixelRatio || 1;
@@ -100,6 +101,55 @@ window.addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
 });
 window.addEventListener('keyup', e => { input.keys[e.code] = false; });
+// ---------- game controller (Bluetooth / USB) ----------
+// Two sources feed the same state: Android key/motion events sent by MainActivity (padKey/padAxis),
+// and the browser Gamepad API (polled). Buttons become virtual keys 'PadA', 'PadUp', ... in input.keys/kp.
+const PAD_BTNS = ['A', 'B', 'X', 'Y', 'L', 'R', 'Start', 'Select', 'Up', 'Down', 'Left', 'Right'];
+const pad = { java: {}, jpress: {}, gp: {}, prev: {}, jx: 0, jy: 0, gx: 0, gy: 0, name: null, last: 0 };
+window.padKey = function (k, down) {
+  if (down) { if (!pad.java[k]) pad.jpress[k] = true; pad.java[k] = true; } else pad.java[k] = false;
+  pad.last = performance.now(); if (window.Sfx) Sfx.unlock();
+};
+window.padAxis = function (x, y) { pad.jx = Math.abs(x) > 0.2 ? x : 0; pad.jy = Math.abs(y) > 0.2 ? y : 0; pad.last = performance.now(); };
+window.padConnected = function (name, on) {
+  pad.name = on ? (name || 'CONTROLLER') : null;
+  if (window.App) App.msg = { s: on ? 'CONTROLE CONECTADO' : 'CONTROLE DESCONECTADO', t: 2 };
+};
+window.addEventListener('gamepadconnected', e => window.padConnected(e.gamepad.id.slice(0, 20), true));
+window.addEventListener('gamepaddisconnected', () => window.padConnected(null, false));
+function pollGamepads() {
+  pad.gp = {}; pad.gx = pad.gy = 0;
+  const list = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const gp of list) {
+    if (!gp || !gp.connected) continue;
+    const b = i => gp.buttons[i] && gp.buttons[i].pressed;
+    const m = pad.gp;
+    // standard mapping: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Select, 9 Start, 12-15 d-pad
+    m.A = m.A || b(0); m.B = m.B || b(1); m.X = m.X || b(2); m.Y = m.Y || b(3);
+    m.L = m.L || b(4) || b(6); m.R = m.R || b(5) || b(7); m.Select = m.Select || b(8); m.Start = m.Start || b(9);
+    m.Up = m.Up || b(12); m.Down = m.Down || b(13); m.Left = m.Left || b(14); m.Right = m.Right || b(15);
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    if (Math.abs(ax) > 0.2) pad.gx = ax; if (Math.abs(ay) > 0.2) pad.gy = ay;
+    if (Object.values(m).some(v => v) || pad.gx || pad.gy) pad.last = performance.now();
+  }
+}
+// called once per logic step, before the game reads input
+function updatePad() {
+  pollGamepads();
+  input.ax = pad.jx || pad.gx; input.ay = pad.jy || pad.gy;
+  const held = {};
+  for (const k of PAD_BTNS) held[k] = !!(pad.java[k] || pad.gp[k]);
+  // stick also drives the digital directions (menus)
+  if (input.ax < -0.5) held.Left = true; if (input.ax > 0.5) held.Right = true;
+  if (input.ay < -0.5) held.Up = true; if (input.ay > 0.5) held.Down = true;
+  for (const k of PAD_BTNS) {
+    const c = 'Pad' + k;
+    if ((held[k] && !pad.prev[k]) || pad.jpress[k]) input.kp[c] = true;
+    input.keys[c] = held[k];
+  }
+  pad.prev = held; pad.jpress = {};
+}
+function padActive() { return !!pad.name || performance.now() - pad.last < 8000; }
 function endFrameInput() { input.kp = {}; input.bpress = {}; input.taps.length = 0; }
 function kpress(...codes) { return codes.some(c => input.kp[c]); }
 function vibrate(ms) {
