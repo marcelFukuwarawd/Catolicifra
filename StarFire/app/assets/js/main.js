@@ -157,8 +157,7 @@ const App = {
     const fy = 150 + Math.sin(this.t * 1.3) * 18;
     if (this.fly > -60 && this.fly < W + 60) {
       const x = this.fly | 0, y = fy | 0;
-      flame(x + 1, y + 9, 22, 5, '#2a8cff', '#d8f6ff', -1, this.t);
-      flame(x + 1, y + 17, 18, 4, '#2a8cff', '#d8f6ff', -1, this.t + 1);
+      glow(x + 4, y + 17, '#2a8cff', 12 + Math.sin(this.t * 40) * 2, 0.6);
       g.drawImage(ART.player, x, y);
     }
     drawFg(this.titleBg, this.t, dt);
@@ -213,7 +212,7 @@ const App = {
     y = Math.max(y, 40);
     for (const [s, c, sc] of lines) { if (s) text(s, W / 2, y, c, sc, 1); y += sc * 7 + 8; }
     const x = ((this.endT * 70) % (W + 200)) - 100;
-    flame(x + 1, 30 + 9, 22, 5, '#2a8cff', '#d8f6ff', -1, this.t); g.drawImage(ART.player, x | 0, 30);
+    glow(x + 4, 30 + 17, '#2a8cff', 12 + Math.sin(this.t * 40) * 2, 0.6); g.drawImage(ART.player, x | 0, 30);
     if (this.endT > 14 && (this.t * 2 | 0) % 2) text('TOQUE PARA VOLTAR', W / 2, H - 20, '#8e94a8', 1, 1);
   },
 };
@@ -245,5 +244,4 @@ function frame(now) {
   try { App.draw(STEP * steps); } catch (e) { console.error(e); }
   present();
 }
-App.init();
-requestAnimationFrame(frame);
+loadGfx(() => { App.init(); requestAnimationFrame(frame); });

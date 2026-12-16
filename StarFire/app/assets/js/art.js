@@ -7,6 +7,15 @@ const PAL = {
   t: '#6a3a1a', T: '#a8622a', u: '#d8924a', U: '#f4c27a', s: '#2a2d3a', m: '#ff2a6a',
 };
 const ART = {};
+const ANIM = new Map(); // sprite canvas -> { f: frames, fl: white-flash frames, fps }
+const IMG = {};
+// load the sprite sheet atlas and background pictures (embedded as data URIs in gfx.js)
+function loadGfx(cb) {
+  const keys = Object.keys(GFX_SRC); let n = keys.length;
+  for (const k of keys) { const im = new Image(); im.onload = im.onerror = () => { if (--n === 0) cb(); }; im.src = GFX_SRC[k]; IMG[k] = im; }
+}
+function fr(s, t, seed) { const A = ANIM.get(s); if (!A) return s; return A.f[(((t === undefined ? G ? G.t : 0 : t) + (seed || 0)) * A.fps | 0) % A.f.length]; }
+
 
 function buildArt() {
   // ---------------- player ship (faces right) ----------------
@@ -259,6 +268,29 @@ function buildArt() {
   // HUD icons
   ART.starOn = fromAscii(['...y...', '..yyy..', 'yyyYyyy', '.yyYyy.', '.yy.yy.', 'yy...yy'], { y: '#ffd23a', Y: '#fff3a0' });
   ART.starOff = fromAscii(['...h...', '..h.h..', 'hhh.hhh', '.h...h.', '.h.h.h.', 'hh...hh'], { h: '#646a7e' });
+  applyAtlas();
+}
+
+// ---------------- sprites cut straight from the sprite sheets ----------------
+function applyAtlas() {
+  const A = IMG.atlas;
+  for (const k in ATLAS) {
+    const d = ATLAS[k];
+    const frames = d.f.map(r => mkCanvas(r[2], r[3], c => c.drawImage(A, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3])));
+    ART[k] = frames[0];
+    if (frames.length > 1) ANIM.set(frames[0], { f: frames, fps: d.fps || 8, fl: null });
+  }
+  ART.playerFlash = tintOf(ART.player, '#ffffff');
+  ART.playerBankFlash = tintOf(ART.playerBank, '#ffffff');
+  for (const k of ['dart', 'scout', 'drone', 'bee', 'manta', 'boat', 'car', 'heavy', 'pod', 'interceptor', 'mine', 'gnat', 'sniper', 'tank', 'frigate', 'saucer', 'wturret']) {
+    ART[k + 'F'] = tintOf(ART[k], '#ffffff');
+    const a = ANIM.get(ART[k]); if (a) { a.fl = a.f.map(f => tintOf(f, '#ffffff')); ANIM.set(ART[k + 'F'], { f: a.fl, fps: a.fps }); }
+  }
+  ART.wturretUp = mkCanvas(ART.wturret.width, ART.wturret.height, c => { c.translate(0, ART.wturret.height); c.scale(1, -1); c.drawImage(ART.wturret, 0, 0); });
+  ART.wturretUpF = tintOf(ART.wturretUp, '#ffffff');
+  ART.items = { P: ART.itP, S: ART.itS, M: ART.itM, O: ART.itO, L: ART.itL };
+  ART.itemCol = { P: '#ff8a1e', S: '#3fd6ff', M: '#ff4fd8', O: '#3dff8a', L: '#ff4f5a' };
+  ART.exSeq = [ART.exA, ART.exB];
 }
 
 // ---------------- dynamic effects drawing ----------------
@@ -277,21 +309,20 @@ function flame(x, y, len, thick, colA, colB, dir, t) {
 
 // puffy pixel explosion (orange fire clusters + smoke) like the images
 function drawExplosion(e) {
+  // explosion sequences taken frame by frame from the sprite sheet (fire burst -> blast -> dust -> smoke)
   const t = e.t / e.dur;
-  for (const p of e.puffs) {
-    const lt = (e.t - p.d) / (e.dur * 0.85);
-    if (lt < 0 || lt > 1) continue;
-    const r = p.r * e.size * (0.35 + Math.sqrt(lt) * 0.9);
-    const x = e.x + p.dx * e.size * (0.6 + lt * 0.6), y = e.y + p.dy * e.size * (0.6 + lt * 0.6) - lt * 4 * e.size;
-    let c1, c2, c3;
-    if (lt < 0.12) { c1 = '#fffbe0'; c2 = '#ffffff'; c3 = '#fff3a0'; }
-    else if (lt < 0.45) { c1 = '#ff7a1a'; c2 = '#ffb23a'; c3 = '#fff09a'; }
-    else if (lt < 0.7) { c1 = '#b8361a'; c2 = '#ff7a1a'; c3 = '#ffc04a'; }
-    else { c1 = '#2a2630'; c2 = '#4a4450'; c3 = '#5e5664'; }
-    circ(x, y, r + 1, lt < 0.7 ? '#3a120a' : '#1a181e');
-    circ(x, y, r, c1);
-    circ(x - r * 0.15, y - r * 0.15, r * 0.72, c2);
-    if (lt < 0.7) circ(x - r * 0.3, y - r * 0.3, r * 0.38, c3);
+  if (t < 0.35) glow(e.x, e.y, '#ff9a3a', 22 * e.size * (1 - t), 0.9 * (1 - t * 2.5));
+  const seq = ANIM.get(e.size >= 1.8 ? ART.exBig : (e.v ? ART.exB : ART.exA)).f;
+  const base = e.size >= 1.8 ? 0.55 + e.size * 0.18 : 0.45 + e.size * 0.35;
+  const n = Math.min(e.puffs.length, e.size >= 1.8 ? 3 : e.size > 1 ? 3 : 1);
+  for (let i = 0; i < n; i++) {
+    const p = e.puffs[i], lt = (e.t - p.d) / (e.dur * 0.9);
+    if (lt < 0 || lt >= 1) continue;
+    const f = seq[Math.min(seq.length - 1, lt * seq.length | 0)];
+    const sc = (i ? 0.7 : 1) * base * (0.75 + lt * 0.4), w = Math.max(2, Math.round(f.width * sc)), h = Math.max(2, Math.round(f.height * sc));
+    const x = e.x + (i ? p.dx * e.size * 1.6 : 0), y = e.y + (i ? p.dy * e.size * 1.6 : 0) - lt * 3 * e.size;
+    if (lt > 0.75) g.globalAlpha = (1 - lt) * 4;
+    g.drawImage(f, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
+    g.globalAlpha = 1;
   }
-  if (t < 0.5) glow(e.x, e.y, '#ff9a3a', 22 * e.size * (1 - t), 0.9 * (1 - t * 2));
 }

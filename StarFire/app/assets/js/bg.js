@@ -149,165 +149,46 @@ function rooftops(rng, o) {
   });
 }
 
-// ------------- stage background definitions -------------
+// ------------- stage background definitions (pictures from the sprite sheets) -------------
+// a scrolling layer: the sheet picture followed by its mirror image, so the loop is seamless
+function picLayer(im, y, tint, tintA) {
+  const w = im.width;
+  return mkCanvas(w * 2, H, c => {
+    c.drawImage(im, 0, y);
+    c.save(); c.translate(w * 2, 0); c.scale(-1, 1); c.drawImage(im, 0, y); c.restore();
+    if (tint) { c.save(); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = tintA; c.fillStyle = tint; c.fillRect(0, 0, w * 2, H); c.restore(); }
+  });
+}
 function makeBg(stage) {
   const rng = mulberry(1234 + stage * 977);
   const L = { haze: '#2a2048', layers: [], sky: null, rain: 0, rainCol: '#9fb4ff', fog: '#40305a', stage, flash: 0, lightning: 0, smoke: [], water: false, traffic: [] };
   const sky = (stops, cl) => mkCanvas(TW, H, c => { skyGrad(c, stops); if (cl) clouds(c, rng, cl[0], cl[1], cl[2], cl[3]); });
-
-  if (stage === 0) { // NEON RAIN
-    L.sky = sky([[0, '#0a0a1e'], [0.45, '#2a1e48'], [0.75, '#5a2e66'], [1, '#2a1a3a']], ['rgba(60,50,95,0.6)', 20, 110, 26]);
-    L.layers.push({ c: skylineLayer(rng, { ground: 190, wMin: 12, wMax: 26, hMin: 30, hMax: 85, gap: 8, base: '#151a30', rim: '#2a3a68', win: ['#2a5a8a', '#3a6aa0', '#6a4a8a'], dens: 0.35, antenna: true }), sp: 0.07 });
-    L.layers.push({ c: mkCanvas(TW, H, c => { pyramid(c, 300, 205, 330, 190, '#20274a', '#4ac8e8'); pyramid(c, 820, 200, 150, 90, '#1b2040', '#3a98c0'); }), sp: 0.1 });
-    L.layers.push({ c: mkCanvas(TW, H, c => {
-      const l = skylineLayer(rng, { ground: 200, wMin: 24, wMax: 48, hMin: 50, hMax: 150, gap: 20, base: '#101426', rim: '#3a5a9a', win: ['#7fe0ff', '#ffd27a', '#ff7ad8', '#3a6aa0'], dens: 0.45, antenna: true, signs: 0.7, stepTop: true });
-      c.drawImage(l, 0, 0);
-      hologram(c, 600, 70, 30, 56, '#3fe8ff');
-      hologram(c, 140, 90, 26, 44, '#ff4fd8');
-    }), sp: 0.25 });
-    L.layers.push({ c: mkCanvas(TW, H, c => highway(c, 196, rng, '#2a2e44', '#1a1d2c')), sp: 0.45, traffic: { y: 190, n: 14 } });
-    L.layers.push({ c: rooftops(rng, { hMin: 22, hMax: 70, col: '#242838', gapP: 0.3, lights: ['#3fe8ff', '#ff7a3a'], signP: 0.6 }), sp: 1 });
-    L.rain = 160; L.fog = 'rgba(90,70,130,0.22)';
+  if (stage === 0) { // NEON RAIN - industrial city at dusk
+    L.sky = sky([[0, '#0a0a1e'], [1, '#2a1a3a']]);
+    L.layers.push({ c: picLayer(IMG.scene1, 0), sp: 0.16 });
+    L.rain = 170; L.fog = 'rgba(90,70,130,0.22)';
   } else if (stage === 1) { // INDUSTRIAL CORE
-    L.sky = sky([[0, '#120c1c'], [0.5, '#3a2236'], [0.8, '#6a3a3a'], [1, '#2a1a22']], ['rgba(70,50,60,0.6)', 15, 120, 30]);
-    L.layers.push({ c: skylineLayer(rng, { ground: 190, wMin: 14, wMax: 30, hMin: 40, hMax: 130, gap: 6, base: '#1c1622', rim: '#3a2a3a', win: ['#8a4a2a', '#5a3a4a', '#aa6a3a'], dens: 0.3, antenna: true }), sp: 0.1 });
-    const stacks = [];
-    L.layers.push({ c: mkCanvas(TW, H, c => {
-      const l = skylineLayer(rng, { ground: 205, wMin: 20, wMax: 44, hMin: 40, hMax: 120, gap: 30, base: '#1a1420', rim: '#5a3a3a', win: ['#ffb05a', '#ff7a3a', '#7fe0ff', '#ffd27a'], dens: 0.4, antenna: true, signs: 0.5 });
-      c.drawImage(l, 0, 0);
-      for (let i = 0; i < 5; i++) { // smokestacks
-        const x = 80 + i * 200 + (rng() * 60 | 0), h = 90 + (rng() * 60 | 0), w = 16;
-        panel(c, x, H - 60 - h, w, h + 60, '#4a3020', { lines: 4 });
-        rect(c, x - 2, H - 60 - h, w + 4, 4, '#2a1a12');
-        c.save(); c.shadowColor = '#ff8a2a'; c.shadowBlur = 8; rect(c, x, H - 60 - h + 14, w, 2, '#ff8a2a'); rect(c, x, H - 60 - h + 30, w, 1, '#ffb04a'); c.restore();
-        stacks.push([x + w / 2, H - 60 - h - 2]);
-      }
-      // crane
-      rect(c, 760, 60, 4, 160, '#6a4a22'); rect(c, 700, 60, 110, 3, '#8a6a2a');
-      for (let xx = 700; xx < 810; xx += 6) rect(c, xx, 57, 1, 3, '#8a6a2a');
-      rect(c, 712, 63, 1, 30, '#222'); rect(c, 709, 93, 7, 5, '#3a2a1a');
-      rect(c, 805, 58, 2, 2, '#ffd23a');
-    }), sp: 0.25 });
-    L.smoke = stacks;
-    L.layers.push({ c: mkCanvas(TW, H, c => { // pipes & catwalks
-      for (let i = 0; i < 3; i++) {
-        const y = 150 + i * 22;
-        rect(c, 0, y, TW, 6, '#3a2a22'); rect(c, 0, y, TW, 1, '#7a5a3a'); rect(c, 0, y + 5, TW, 1, '#1a1210');
-        for (let x = (i * 50) % 70; x < TW; x += 70) { panel(c, x, y - 2, 6, 10, '#5a3a22'); }
-      }
-      highway(c, 200, rng, '#2e2a30', '#1e1a20');
-    }), sp: 0.5, traffic: { y: 194, n: 10 } });
-    L.layers.push({ c: mkCanvas(TW, H, c => {
-      const r = rooftops(rng, { hMin: 25, hMax: 75, col: '#2e2622', gapP: 0.25, lights: ['#ff8a2a', '#ffd23a'], signP: 0.4 });
-      c.drawImage(r, 0, 0);
-      for (let i = 0; i < 4; i++) { // big pipes
-        const x = 40 + i * 260; panel(c, x, H - 110, 22, 110, '#5a3a22', { lines: 6 });
-        rect(c, x - 4, H - 110, 30, 5, '#3a2416'); rect(c, x + 22, H - 70, 40, 12, '#4a3020'); rect(c, x + 22, H - 70, 40, 2, '#7a5a3a');
-        c.save(); c.shadowColor = '#ff9a3a'; c.shadowBlur = 10; rect(c, x + 4, H - 60, 14, 22, '#ff8a2a'); rect(c, x + 7, H - 56, 8, 14, '#ffd27a'); c.restore();
-      }
-    }), sp: 1 });
-    L.rain = 70; L.rainCol = '#c8a8b8'; L.fog = 'rgba(120,70,60,0.2)'; L.haze = '#3a2230';
-  } else if (stage === 2) { // NEON HARBOR
-    L.sky = sky([[0, '#0a0c1a'], [0.4, '#1e2240'], [0.6, '#3a2a5a'], [0.62, '#1a2a3a'], [1, '#0a1620']], ['rgba(50,55,90,0.7)', 10, 120, 36]);
-    L.layers.push({ c: skylineLayer(rng, { ground: 168, wMin: 14, wMax: 34, hMin: 30, hMax: 110, gap: 4, base: '#141a2e', rim: '#2a3a6a', win: ['#2a5a8a', '#6a4a9a', '#3a8aaa'], dens: 0.4, antenna: true }), sp: 0.08 });
-    L.layers.push({ c: mkCanvas(TW, H, c => {
-      // suspension bridge
-      const by = 150;
-      for (const tx of [300, 620]) { panel(c, tx, 60, 10, by - 60 + 20, '#2a2a3a'); rect(c, tx - 2, 80, 14, 3, '#3a3a4a'); rect(c, tx - 2, 110, 14, 3, '#3a3a4a'); rect(c, tx + 4, 56, 2, 4, '#ff3030'); }
-      c.fillStyle = '#4a4a62';
-      for (let x = 120; x < 820; x++) {
-        const cy = x < 300 ? lerp(by, 62, (x - 120) / 180) : x < 620 ? 62 + Math.sin((x - 300) / 320 * Math.PI) * 70 : lerp(62, by, (x - 620) / 200);
-        c.fillRect(x, cy | 0, 1, 1);
-        if (x % 8 === 0) c.fillRect(x, cy | 0, 1, by - cy);
-      }
-      rect(c, 0, by, TW, 4, '#2a2a3c'); rect(c, 0, by, TW, 1, '#6a6a8a');
-      for (let x = 0; x < TW; x += 12) rect(c, x, by + 4, 1, 1, '#ffd88a');
-      // tall neon tower
-      building(c, 140, 40, 34, 128, { base: '#121628', rim: '#4a6aaa', win: ['#7fe0ff', '#ff7ad8'], dens: 0.5, signs: 1 }, rng);
-      hologram(c, 147, 56, 20, 40, '#ff4fd8');
-      // crane
-      rect(c, 40, 50, 5, 120, '#7a5a22'); for (let y = 52; y < 170; y += 6) rect(c, 38, y, 9, 1, '#5a4018');
-      rect(c, 20, 50, 110, 4, '#8a6a2a'); rect(c, 110, 54, 1, 40, '#222'); rect(c, 106, 94, 9, 5, '#3a2a1a');
-      rect(c, 20, 48, 3, 2, '#ffd23a'); rect(c, 125, 48, 3, 2, '#ffd23a');
-      // distant ships
-      for (let i = 0; i < 4; i++) { const x = 220 + i * 210, y = 163; poly(c, [[x, y], [x + 4, y + 6], [x + 60, y + 6], [x + 64, y]], '#1c2230'); panel(c, x + 30, y - 8, 16, 8, '#262c3c'); rect(c, x + 36, y - 14, 1, 6, '#3a4050'); }
-    }), sp: 0.2 });
-    L.layers.push({ c: mkCanvas(TW, H, c => { // big cargo ship mid
-      for (let i = 0; i < 2; i++) {
-        const x = 100 + i * 520, y = 196;
-        poly(c, [[x, y - 14], [x + 10, y + 6], [x + 190, y + 6], [x + 200, y - 14]], '#2e3444');
-        rect(c, x, y - 14, 200, 2, '#5a6278');
-        for (let k = 0; k < 9; k++) panel(c, x + 30 + k * 15, y - 24, 14, 10, pick(['#7a2a2a', '#2a5a7a', '#7a6a2a', '#3a6a3a']));
-        panel(c, x + 166, y - 40, 22, 26, '#3a4054'); rect(c, x + 170, y - 34, 3, 2, '#ffd88a'); rect(c, x + 176, y - 34, 3, 2, '#ffd88a');
-        rect(c, x + 176, y - 52, 1, 12, '#5a6278'); rect(c, x + 176, y - 52, 1, 1, '#ff3030');
-        rect(c, x + 6, y - 2, 190, 1, '#8a2a2a');
-      }
-    }), sp: 0.4 });
-    L.water = 205;
-    L.layers.push({ c: mkCanvas(TW, H, c => { // docks foreground
-      for (const x of [0, 400, 760]) {
-        const w = 150, y = H - 48;
-        panel(c, x, y, w, 48, '#2a2e3a', { lines: 8 });
-        for (let p = x + 6; p < x + w; p += 24) rect(c, p, y + 30, 5, 18, '#1a1c24');
-        panel(c, x + 10, y - 26, 50, 26, '#323848', { rivets: true });
-        c.save(); c.shadowColor = '#3fe8ff'; c.shadowBlur = 8; neonSign(c, x + 16, y - 20, 34, 13, '#3fe8ff', mulberry(x + 7), false); c.restore();
-        rect(c, x + 60, y - 8, w - 60, 1, '#5a6070'); for (let r = x + 60; r < x + w; r += 5) rect(c, r, y - 8, 1, 8, '#5a6070');
-        rect(c, x + 70, y - 3, 2, 3, '#ffd23a');
-      }
-    }), sp: 1 });
-    L.rain = 200; L.lightning = 1; L.fog = 'rgba(60,70,110,0.2)'; L.haze = '#1e2442';
+    L.sky = sky([[0, '#120c1c'], [0.45, '#3a2236'], [0.8, '#7a3a3a'], [1, '#2a1a22']], ['rgba(70,50,60,0.6)', 15, 110, 30]);
+    L.layers.push({ c: picLayer(IMG.stripA2, H - 172, '#3a2230', 0.45), sp: 0.1 });
+    L.layers.push({ c: picLayer(IMG.stripB, H - 230), sp: 0.32 });
+    L.rain = 60; L.rainCol = '#c8a8b8'; L.fog = 'rgba(120,70,60,0.22)'; L.haze = '#3a2230';
+  } else if (stage === 2) { // NEON HARBOR - stormy port
+    L.sky = sky([[0, '#0a0c1a'], [1, '#0a1620']]);
+    L.layers.push({ c: picLayer(IMG.scene2, 0), sp: 0.16 });
+    L.waves = 222;
+    L.rain = 220; L.lightning = 1; L.fog = 'rgba(60,70,110,0.2)'; L.haze = '#1e2442';
   } else if (stage === 3) { // SKYWAY RUSH
-    L.sky = sky([[0, '#0c0a1e'], [0.5, '#24204a'], [0.8, '#4a2a6a'], [1, '#1a1a36']], ['rgba(70,60,110,0.55)', 20, 100, 22]);
-    L.layers.push({ c: skylineLayer(rng, { ground: 180, wMin: 12, wMax: 26, hMin: 60, hMax: 150, gap: 3, base: '#141a32', rim: '#2a3a72', win: ['#2a5a8a', '#4a6aaa', '#7a4a9a'], dens: 0.45, antenna: true }), sp: 0.1 });
-    L.layers.push({ c: mkCanvas(TW, H, c => {
-      c.drawImage(skylineLayer(rng, { ground: 200, wMin: 26, wMax: 50, hMin: 90, hMax: 190, gap: 12, base: '#0f1328', rim: '#4a6ac8', win: ['#7fe0ff', '#ffd27a', '#ff7ad8', '#3a6aa0'], dens: 0.5, antenna: true, signs: 0.9, stepTop: true }), 0, 0);
-      hologram(c, 420, 50, 34, 60, '#3fe8ff'); hologram(c, 880, 70, 28, 50, '#b46bff');
-      highway(c, 120, rng, '#2a2e48', '#1a1d30');
-    }), sp: 0.22, traffic: { y: 114, n: 18, sp: 0.22 } });
-    L.layers.push({ c: mkCanvas(TW, H, c => highway(c, 170, rng, '#2e3248', '#1c1f30')), sp: 0.45, traffic: { y: 164, n: 16 } });
-    L.layers.push({ c: mkCanvas(TW, H, c => highway(c, 215, rng, '#323650', '#1e2132')), sp: 0.75, traffic: { y: 209, n: 12 } });
-    L.layers.push({ c: rooftops(rng, { hMin: 18, hMax: 46, col: '#24283a', gapP: 0.45, lights: ['#ff4fd8', '#3fe8ff'], signP: 0.7 }), sp: 1.2 });
+    L.sky = sky([[0, '#0c0a1e'], [0.5, '#24204a'], [0.85, '#4a2a6a'], [1, '#1a1a36']], ['rgba(70,60,110,0.55)', 20, 100, 22]);
+    L.layers.push({ c: picLayer(IMG.stripB2, H - 186, '#241e4a', 0.5), sp: 0.1 });
+    L.layers.push({ c: picLayer(IMG.stripA, H - 200), sp: 0.34 });
     L.rain = 110; L.fog = 'rgba(80,60,140,0.2)'; L.haze = '#241e4a';
-  } else { // PYRAMID SPIRE
+  } else { // PYRAMID SPIRE - the city at night, seen from the tower
     L.sky = sky([[0, '#05040c'], [0.35, '#160c2a'], [0.7, '#3a1640'], [1, '#12081a']]);
     L.stars = [];
-    for (let i = 0; i < 90; i++) L.stars.push([rng() * TW, rng() * 140, rng()]);
-    L.layers.push({ c: mkCanvas(TW, H, c => { // city lights far below
-      for (let i = 0; i < 700; i++) { c.fillStyle = pick(['#ffd27a', '#7fe0ff', '#ff7ad8', '#6a8aca']); c.globalAlpha = 0.4 + rng() * 0.6; c.fillRect(rng() * TW | 0, 200 + Math.pow(rng(), 0.7) * 70 | 0, 1, 1); }
-      c.globalAlpha = 1;
-      clouds(c, rng, 'rgba(40,24,60,0.85)', 180, 230, 30);
-    }), sp: 0.05 });
-    L.layers.push({ c: mkCanvas(TW, H, c => { // megastructure spires rising through the clouds
-      pyramid(c, 520, 300, 700, 260, '#1a1834', '#5a4ac8');
-      for (let i = 0; i < 7; i++) {
-        const x = 40 + i * 150 + (rng() * 50 | 0), w = 14 + (rng() * 16 | 0), h = 90 + (rng() * 100 | 0);
-        building(c, x, H - h, w, h, { base: '#16142a', rim: '#6a4ab0', win: ['#ff7ad8', '#7fe0ff', '#b46bff'], dens: 0.35, antenna: true, signs: 0.5 }, rng);
-        poly(c, [[x, H - h], [x + w / 2, H - h - 24], [x + w, H - h]], '#16142a');
-        c.save(); c.shadowColor = '#ff4fd8'; c.shadowBlur = 8; rect(c, x + w / 2 - 1, H - h - 26, 2, 3, '#ff9af0'); c.restore();
-      }
-      clouds(c, rng, 'rgba(70,40,90,0.8)', 170, 260, 40);
-    }), sp: 0.2 });
-    L.layers.push({ c: mkCanvas(TW, H, c => clouds(c, rng, 'rgba(90,50,110,0.7)', 200, 260, 30)), sp: 0.45 });
-    L.layers.push({ c: mkCanvas(TW, H, c => { // pyramid structure panels
-      for (let x = 0; x < TW; x += 64) {
-        const h = 40 + ((x * 37) % 30);
-        poly(c, [[x, H], [x + 32, H - h], [x + 64, H]], '#1a1c30');
-        poly(c, [[x + 32, H - h], [x + 64, H], [x + 40, H]], '#121424');
-        for (let y = H - h + 6; y < H; y += 6) rect(c, x + 32 - (y - H + h) / 2 + 2, y, (y - H + h) - 4, 1, 'rgba(70,200,255,0.25)');
-        c.save(); c.shadowColor = '#3fe8ff'; c.shadowBlur = 8; rect(c, x + 31, H - h, 2, 2, '#9ff4ff'); c.restore();
-      }
-    }), sp: 1 });
-    L.rain = 60; L.lightning = 1; L.beams = true; L.fog = 'rgba(100,40,120,0.18)'; L.haze = '#2a1040';
-  }
-  // atmospheric perspective: tint distant layers toward the haze color
-  for (const ly of L.layers) if (ly.sp < 0.6) {
-    const a = 0.5 * (1 - ly.sp / 0.6);
-    const x = ly.c.getContext('2d'); x.save(); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = a; x.fillStyle = L.haze; x.fillRect(0, 0, TW, H); x.restore();
-  }
-  // traffic cars on highways
-  for (const ly of L.layers) if (ly.traffic) {
-    ly.cars = [];
-    for (let i = 0; i < ly.traffic.n; i++) ly.cars.push({ x: rng() * TW, dir: rng() < 0.5 ? 1 : -1, v: 30 + rng() * 40, col: pick(['#c8ccd8', '#ff4fd8', '#3fe8ff', '#ffd23a', '#6a7088']) });
+    for (let i = 0; i < 90; i++) L.stars.push([rng() * TW, rng() * 120, rng()]);
+    L.layers.push({ c: picLayer(IMG.stripA2, H - 166, '#2a1040', 0.55), sp: 0.07 });
+    L.layers.push({ c: picLayer(IMG.stripB, H - 222, '#2a1040', 0.2), sp: 0.28 });
+    L.rain = 50; L.lightning = 1; L.beams = true; L.fog = 'rgba(100,40,120,0.2)'; L.haze = '#2a1040';
   }
   L.drops = [];
   for (let i = 0; i < L.rain; i++) L.drops.push([Math.random() * 700, Math.random() * H, 0.6 + Math.random() * 0.8]);
@@ -330,18 +211,22 @@ function drawBg(L, scroll, t, dt) {
     }
   }
   for (let i = 0; i < L.layers.length; i++) {
-    const ly = L.layers[i];
-    const off = ((scroll * ly.sp) % TW + TW) % TW;
-    g.drawImage(ly.c, -off | 0, 0);
-    if (TW - off < W) g.drawImage(ly.c, (TW - off) | 0, 0);
-    if (ly.cars) drawCars(ly, off, dt);
-    if (i === L.layers.length - 2) { // effects behind foreground
-      if (L.smoke.length) drawSmoke(L, scroll, ly.sp, dt);
-      if (L.water) drawWater(L, t);
-      if (L.beams) drawBeams(t, scroll);
-    }
+    const ly = L.layers[i], lw = ly.c.width;
+    const off = ((scroll * ly.sp) % lw + lw) % lw;
+    for (let x = -off; x < W; x += lw) g.drawImage(ly.c, Math.round(x), 0);
   }
+  if (L.waves) drawWaves(L, t);
+  if (L.beams) drawBeams(t, scroll);
   if (L.flash > 0) { g.fillStyle = 'rgba(200,210,255,' + (L.flash * 0.6).toFixed(2) + ')'; g.fillRect(0, 0, W, H); }
+}
+// moving highlights over the painted sea
+function drawWaves(L, t) {
+  const y0 = L.waves;
+  for (let y = y0; y < H; y += 3) {
+    const k = (y - y0) / (H - y0);
+    g.fillStyle = rgba('#9ad0ff', 0.28 - k * 0.1);
+    for (let x = ((y * 13 + t * 40 * (1 + k)) % 28) - 28; x < W; x += 28) g.fillRect(x | 0, y, 5 + (k * 8 | 0), 1);
+  }
 }
 // layers drawn in front of the action
 function drawFg(L, t, dt) {

@@ -131,7 +131,16 @@ const SPEC = {
   heavy: { eng: [[0, 18, 18, 9, 'p'], [0, 44, 18, 9, 'p']], tur: [[60, 12], [60, 50]], glow: [[118, 21, '#b44bff', 6], [118, 40, '#b44bff', 6]] },
   frigate: { eng: [[0, 40, 20, 9, 'o'], [0, 52, 20, 9, 'o']], tur: [[32, 31], [114, 33], [36, 69]] },
 };
-function sp(e, sx, sy) { const s = e.spr; return [e.flip ? e.x - s.width / 2 + sx : e.x + s.width / 2 - sx, e.y - s.height / 2 + sy]; }
+// anchor points are written in the original design units and mapped proportionally onto the sheet sprite
+const OLDSZ = { scout: [32, 17], dart: [44, 24], drone: [32, 32], bee: [34, 24], manta: [42, 17], saucer: [30, 20], mine: [30, 30], interceptor: [40, 19], pod: [30, 30], gnat: [18, 15], sniper: [36, 20], car: [28, 12], wturret: [28, 18], tank: [68, 38], boat: [82, 34], heavy: [120, 62], frigate: [150, 78] };
+// glow points on the sheet sprites (fractions of the sprite as displayed, facing left): engines and eyes
+const GLOWS = {
+  scout: [[0.98, 0.5, '#ff7a1a', 5]], dart: [[0.98, 0.5, '#c040ff', 5]], interceptor: [[0.98, 0.5, '#2a8cff', 6]], manta: [[0.98, 0.5, '#ff7a1a', 6]],
+  car: [[0.98, 0.5, '#2a8cff', 5]], gnat: [[0.45, 0.5, '#b44bff', 5]], bee: [[0.3, 0.45, '#ff4fd8', 6]], pod: [[0.6, 0.5, '#d040ff', 7]],
+  saucer: [[0.5, 0.5, '#ff3030', 6]], drone: [[0.5, 0.45, '#ff5a1a', 6]], mine: [[0.5, 0.5, '#ff3030', 8]], sniper: [[0.08, 0.45, '#ff7a1a', 5]],
+  tank: [[0.98, 0.55, '#c040ff', 7]], boat: [[0.98, 0.75, '#3fb8ff', 7]], heavy: [[0.99, 0.75, '#3fb8ff', 9]], frigate: [[0.99, 0.35, '#e040ff', 10], [0.99, 0.75, '#e040ff', 10]],
+};
+function sp(e, sx, sy) { const s = e.spr, o = OLDSZ[e.type] || [s.width, s.height], fx = sx / o[0] * s.width; return [e.flip ? e.x - s.width / 2 + fx : e.x + s.width / 2 - fx, e.y - s.height / 2 + sy / o[1] * s.height]; }
 function turretAt(e, i) { const q = SPEC[e.type].tur[i]; return sp(e, q[0], q[1]); }
 function aimMount(e, i, dt, speed, lim) { const [x, y] = turretAt(e, i); return aimTurret(e, 'a' + i, x, y - 2, dt, speed, lim); }
 function fireMount(e, i, len, opts) {
@@ -158,7 +167,7 @@ function spawn(type, x, y, o) {
   o = o || {};
   const d = ETYPE[type];
   const hp = Math.ceil(d.hp * D().hp * (1 + G.stage * 0.18));
-  const e = Object.assign({ type, x, y, vx: 0, vy: 0, hp, maxhp: hp, r: d.r, hw: d.hw, hh: d.hh, val: d.val, spv: d.sp, t: 0, flash: 0, fireT: rnd(0.6, 1.6) / D().fire, y0: y, spr: ART[type], sprF: ART[type + 'F'] }, o);
+  const e = Object.assign({ type, x, y, vx: 0, vy: 0, hp, maxhp: hp, r: d.r, hw: d.hw, hh: d.hh, val: d.val, spv: d.sp, t: 0, flash: 0, fireT: rnd(0.6, 1.6) / D().fire, y0: y, spr: ART[type], sprF: ART[type + 'F'], seed: Math.random() * 3 }, o);
   E.push(e); return e;
 }
 function aimAt(x, y) { return angTo(x, y, P.x + 6, P.y); }
@@ -316,32 +325,16 @@ function drawEnemy(e) {
   const flash = e.flash > 0 && (!e.hw || (G.t * 30 | 0) % 3 === 0);
   let s = flash ? e.sprF : e.spr;
   if (e.type === 'wturret' && e.up) s = flash ? ART.wturretUpF : ART.wturretUp;
+  const t = G.t;
+  s = fr(s, t, e.seed || 0); // animation frames from the sprite sheet
   const x = Math.round(e.x - s.width / 2), y = Math.round(e.y - s.height / 2);
   if (e.carrier) glow(e.x, e.y, '#ff9a2a', (e.hw ? 34 : 18) + Math.sin(e.t * 10) * 3, 0.6);
-  const t = G.t, S = SPEC[e.type] || {};
-  // things behind the hull
-  if (e.type === 'bee') { // glowing wasp wings (flutter)
-    const fl = (t * 40 | 0) % 2;
-    const [wx, wy] = sp(e, 18, 1);
-    g.globalCompositeOperation = 'lighter';
-    g.drawImage(ART.waspWing, Math.round(wx - 6), Math.round(wy - (fl ? 9 : 6)));
-    g.drawImage(ART.waspWing, Math.round(wx + 1), Math.round(wy - (fl ? 6 : 9)));
-    g.globalCompositeOperation = 'source-over';
-    glow(wx, wy - 3, '#ffa040', 9, 0.4);
+  for (const q of GLOWS[e.type] || []) { // engines / eyes pulse
+    const gx = e.flip ? x + (1 - q[0]) * s.width : x + q[0] * s.width, gy = y + q[1] * s.height;
+    glow(gx, gy, q[2], q[3] * (0.85 + 0.15 * Math.sin(t * 30 + q[0] * 9)), 0.6);
   }
-  if (e.type === 'saucer') { const by = e.y + 9; g.fillStyle = 'rgba(63,232,255,0.18)'; poly(g, [[e.x - 3, by], [e.x + 3, by], [e.x + 9, by + 18], [e.x - 9, by + 18]], 'rgba(63,232,255,0.16)'); }
   if (e.flip) { g.save(); g.translate(Math.round(e.x), 0); g.scale(-1, 1); g.drawImage(s, -Math.round(s.width / 2), y); g.restore(); }
   else g.drawImage(s, x, y);
-  for (const q of S.eng || []) { const [fx, fy] = sp(e, q[0], q[1]); flame(fx, fy, q[2], q[3], ENGC[q[4]][0], ENGC[q[4]][1], e.flip ? -1 : 1, t + q[1]); }
-  for (const q of S.glow || []) { const [gx, gy] = sp(e, q[0], q[1]); glow(gx, gy, q[2], q[3], 0.75); }
-  if (S.tur) {
-    const big = e.type === 'heavy' || e.type === 'frigate';
-    S.tur.forEach((q, i) => {
-      const [tx, ty] = sp(e, q[0], q[1]), a = e['a' + i] === undefined ? Math.PI : e['a' + i];
-      if (e.type === 'wturret') drawTurret(tx, e.up ? y + 8 : ty, a, ART.nullBase, ART.gatling);
-      else drawTurret(tx, ty, a, big ? ART.turretBase2 : ART.turretBase, big ? ART.turretBarrel2 : ART.turretBarrel);
-    });
-  }
   switch (e.type) {
     case 'mine': {
       const arm = e.arm ? (t * 20 | 0) % 2 : 0;
@@ -354,12 +347,12 @@ function drawEnemy(e) {
       }
       break;
     }
-    case 'boat': { const [wx, wy] = sp(e, 0, 30); g.fillStyle = 'rgba(200,230,255,0.6)'; g.fillRect(wx | 0, wy | 0, 6 + (t * 20 % 4 | 0), 1); g.fillRect(wx + 3 | 0, wy - 2 | 0, 4, 1); break; }
+    case 'boat': { g.fillStyle = 'rgba(200,230,255,0.6)'; const wy = y + s.height - 2; g.fillRect(x + s.width - 2, wy, 6 + (t * 20 % 4 | 0), 1); g.fillRect(x + s.width + 2, wy - 2, 4, 1); break; }
     case 'sniper':
       if (e.lock !== undefined && e.cyc > 0.4 && e.cyc < 1.4 && (t * 20 | 0) % 2) {
         g.strokeStyle = 'rgba(255,60,90,0.75)'; g.lineWidth = 1; g.beginPath();
-        g.moveTo(e.x - 18, e.y - 0.5); g.lineTo(e.x - 18 + Math.cos(e.lock) * 700, e.y - 0.5 + Math.sin(e.lock) * 700); g.stroke();
-        glow(e.x - 18, e.y - 1, '#ff3060', 8, 0.9);
+        g.moveTo(e.x - 20, e.y - 0.5); g.lineTo(e.x - 20 + Math.cos(e.lock) * 700, e.y - 0.5 + Math.sin(e.lock) * 700); g.stroke();
+        glow(e.x - 20, e.y - 1, '#ff3060', 8, 0.9);
       }
       break;
   }
@@ -399,7 +392,7 @@ function dropItem(x, y, force) {
 function boom(x, y, size) {
   const n = 4 + Math.round(size * 3), puffs = [];
   for (let i = 0; i < n; i++) puffs.push({ dx: rnd(-7, 7), dy: rnd(-6, 6), r: rnd(3, 6), d: i === 0 ? 0 : rnd(0, 0.18) });
-  FX.push({ x, y, size, t: 0, dur: 0.55 + size * 0.15, puffs });
+  FX.push({ x, y, size, t: 0, dur: 0.5 + size * 0.15, puffs, v: Math.random() < 0.5 });
   for (let i = 0; i < 6 + size * 6; i++) { const a = rnd(0, TAU), s = rnd(40, 160) * (0.6 + size * 0.3); PT.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(0.25, 0.6), col: pick(['#ffd23a', '#ff8a1e', '#fff3a0']), sz: 1, grav: 60 }); }
   for (let i = 0; i < 3 + size * 3; i++) { const a = rnd(0, TAU), s = rnd(30, 90); PT.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 30, life: rnd(0.5, 1.0), col: pick(['#62687e', '#3b3f52', '#8e94a8']), sz: 2, grav: 200 }); }
 }
@@ -613,17 +606,17 @@ function updatePB(dt) {
 }
 function drawPB() {
   for (const b of PB) {
-    const s = b.spr;
+    const s = fr(b.spr);
     if (b.rot) {
       g.save(); g.translate(Math.round(b.x), Math.round(b.y)); g.rotate(Math.round(Math.atan2(b.vy, b.vx) / (Math.PI / 8)) * (Math.PI / 8));
       g.drawImage(s, -s.width / 2 | 0, -s.height / 2 | 0); g.restore();
       glow(b.x - b.vx * 0.03, b.y - b.vy * 0.03, '#ff8a1e', 5, 0.7);
     } else if (b.k === 'fire' || b.k === 'nova') {
       g.save(); g.translate(Math.round(b.x), Math.round(b.y)); if (b.vy || b.k === 'nova') g.rotate(Math.atan2(b.vy, b.vx));
-      g.drawImage(s, -s.width + 3, -2); g.restore();
+      g.drawImage(s, -s.width + 3, -s.height / 2 | 0); g.restore();
       glow(b.x, b.y, '#ff7a1a', 7, 0.55);
     } else if (b.k === 'lance') {
-      g.drawImage(s, Math.round(b.x - s.width + 3), Math.round(b.y - 2));
+      g.drawImage(s, Math.round(b.x - s.width + 3), Math.round(b.y - s.height / 2));
       glow(b.x - 4, b.y, '#3fa8ff', 9, 0.6);
     } else {
       g.drawImage(s, Math.round(b.x - s.width / 2), Math.round(b.y - s.height / 2));
@@ -654,15 +647,15 @@ function updateEB(dt) {
 }
 function drawEB() {
   for (const b of EB) {
-    const s = b.spr;
+    const s = fr(b.spr);
     if (b.rot) {
       g.save(); g.translate(Math.round(b.x), Math.round(b.y)); g.rotate(Math.round(Math.atan2(b.vy, b.vx) / (Math.PI / 8)) * (Math.PI / 8) + Math.PI);
       g.drawImage(s, -s.width / 2 | 0, -s.height / 2 | 0); g.restore();
-    } else if (s === ART.ebFlame) {
-      g.drawImage(s, Math.round(b.x - 2), Math.round(b.y - 2));
+    } else if (b.spr === ART.ebFlame) {
+      g.drawImage(s, Math.round(b.x - 3), Math.round(b.y - s.height / 2));
       glow(b.x + 2, b.y, '#ff7a1a', 7, 0.6);
     } else {
-      const gc = s === ART.ebYellow ? '#ffd23a' : s === ART.ebOrange ? '#ff8a1e' : s === ART.ebViolet ? '#a040ff' : s === ART.ebCyan ? '#3fb8ff' : '#ff4fd8';
+      const gc = b.spr === ART.ebYellow ? '#ffd23a' : b.spr === ART.ebOrange ? '#ff8a1e' : b.spr === ART.ebViolet ? '#a040ff' : b.spr === ART.ebCyan ? '#3fb8ff' : '#ff4fd8';
       glow(b.x, b.y, gc, s.width + 3, 0.7);
       g.drawImage(s, Math.round(b.x - s.width / 2), Math.round(b.y - s.height / 2));
     }
@@ -769,13 +762,13 @@ function drawPlayer() {
   const p = P;
   if (p.dead) return;
   const blink = p.inv > 0 && (p.t * 20 | 0) % 2 === 0;
-  const s = ART.player, x = Math.round(p.x - 27), y = Math.round(p.y - 11);
-  // thrusters (blue main + orange small), like the reference
-  flame(x + 1, y + 9, 22, 5, '#2a8cff', '#d8f6ff', -1, p.t);
-  flame(x + 1, y + 17, 18, 4, '#2a8cff', '#d8f6ff', -1, p.t + 1);
-  flame(x + 7, y + 14, 9, 3, '#ff7a1a', '#ffe08a', -1, p.t + 2);
-  if (!blink) g.drawImage(s, x, y); else g.drawImage(ART.playerFlash, x, y);
-  glow(x + 30, y + 10, '#5fe3ff', 6, 0.5);
+  // banking frame from the sheet while climbing/diving
+  const dy = p.y - (p.lastY === undefined ? p.y : p.lastY); p.lastY = p.y;
+  p.bank = lerp(p.bank || 0, Math.abs(dy) > 0.6 ? 1 : 0, 0.25);
+  const bank = p.bank > 0.5;
+  const s = bank ? ART.playerBank : ART.player, x = Math.round(p.x - 27), y = Math.round(p.y - s.height / 2);
+  glow(x + 4, p.y + 1, '#2a8cff', 13 + Math.sin(p.t * 40) * 3, 0.65); // engine glow over the sheet's flame
+  if (!blink) g.drawImage(s, x, y); else g.drawImage(bank ? ART.playerBankFlash : ART.playerFlash, x, y);
   // options
   for (let i = 0; i < p.options; i++) {
     const o = p.optPos[i]; if (!o) continue;
@@ -783,13 +776,11 @@ function drawPlayer() {
     g.drawImage(ART.optionOrb, Math.round(o[0] - 6), Math.round(o[1] - 6));
   }
   // missile pods
-  if (p.missileT > 0) { g.fillStyle = '#c4c9d8'; g.fillRect(x + 14, y + 4, 8, 2); g.fillRect(x + 14, y + 18, 8, 2); g.fillStyle = '#e0322e'; g.fillRect(x + 22, y + 4, 2, 2); g.fillRect(x + 22, y + 18, 2, 2); }
+  if (p.missileT > 0) { const m = fr(ART.missile, p.t); g.drawImage(m, x + 10, Math.round(p.y - 13), m.width * 0.6 | 0, m.height * 0.6 | 0); g.drawImage(m, x + 10, Math.round(p.y + 9), m.width * 0.6 | 0, m.height * 0.6 | 0); }
   // shield bubble
   if (p.shield > 0) {
-    const a = 0.25 + 0.15 * Math.sin(p.t * 6);
-    g.strokeStyle = 'rgba(95,227,255,' + (a + 0.25).toFixed(2) + ')'; g.lineWidth = 1;
-    g.beginPath(); g.ellipse(Math.round(p.x) + 0.5, Math.round(p.y) + 0.5, 32, 17, 0, 0, TAU); g.stroke();
-    g.fillStyle = 'rgba(95,227,255,' + (a * 0.25).toFixed(2) + ')'; g.fill();
+    const sb = ART.shieldB, a = 0.35 + 0.12 * Math.sin(p.t * 6);
+    g.globalAlpha = a; g.drawImage(sb, Math.round(p.x - sb.width / 2), Math.round(p.y - sb.height / 2)); g.globalAlpha = 1;
   }
   // hyper cannon
   if (p.beamT > 0) {
@@ -806,7 +797,7 @@ function drawItems() {
   for (const it of IT) {
     if (it.t > 11 && (it.t * 10 | 0) % 2) continue;
     glow(it.x, it.y, ART.itemCol[it.k], 14, 0.55 + 0.25 * Math.sin(it.t * 8));
-    g.drawImage(ART.items[it.k], Math.round(it.x - 9), Math.round(it.y - 7));
+    { const ic = ART.items[it.k]; g.drawImage(ic, Math.round(it.x - ic.width / 2), Math.round(it.y - ic.height / 2)); }
   }
 }
 function drawFx() {
